@@ -20377,8 +20377,20 @@ body.touch-mode-active #hud-bottom {
     });
 
     const isNpcTarget = targetObj && targetObj.kind === "npc";
+    const isRemoteTarget = targetObj && targetObj.kind === "remote_player";
 
-    if (!isNpcTarget) {
+    if (isRemoteTarget && targetObj.entity) {
+      const rp = targetObj.entity;
+      const rdx = rp.x - npc.x;
+      const rdy = rp.y - npc.y;
+      const rDist = Math.hypot(rdx, rdy);
+      if (rDist <= 78 && isOnSameFloor(rp.floor || 0, npc.floor)) {
+        const nx = rDist > 1 ? rdx / rDist : Math.cos(npc.angle);
+        const ny = rDist > 1 ? rdy / rDist : Math.sin(npc.angle);
+        sendNpcHitToRemotePlayer(rp, 18, nx * 420, ny * 420, npc.name);
+        audio.playBatHit();
+      }
+    } else if (!isNpcTarget) {
       const pdx = player.x - npc.x;
       const pdy = player.y - npc.y;
       const pDist = Math.hypot(pdx, pdy);
@@ -22381,6 +22393,20 @@ body.touch-mode-active #hud-bottom {
               break;
             }
           }
+          if (mp && mp.currentServer && mp.currentServer.isHost) {
+            for (const rp of mp.remotePlayers.values()) {
+              if (rp.mapId && rp.mapId !== currentPresetId) continue;
+              if (!isOnSameFloor(rp.floor || 0, bFloor)) continue;
+              const rdx = b.x - rp.x;
+              const rdy = b.y - rp.y;
+              if (rdx * rdx + rdy * rdy <= 22 * 22) {
+                sendNpcHitToRemotePlayer(rp, b.damage, bnx * b.knockback, bny * b.knockback, "Enemy");
+                removed = true;
+                break;
+              }
+            }
+            if (removed) break;
+          }
         } else if (b.owner === "player" && mp && mp.currentServer && mp.currentServer.pvp) {
           // ⚔️ PvP Mode: Player bullets & lasers hit other players!
           for (const rp of mp.remotePlayers.values()) {
@@ -24265,7 +24291,20 @@ body.touch-mode-active #hud-bottom {
       npc.npcRole === "scp_173" ||
       npc.npcRole === "scp_049"
     ) {
-      return { kind: "player", entity: player };
+      let bestTarget = { kind: "player", entity: player };
+      let bestDist = isOnSameFloor(currentFloor, npc.floor) ? Math.hypot(player.x - npc.x, player.y - npc.y) : Infinity;
+      if (mp && mp.currentServer && mp.remotePlayers.size > 0 && npc.npcRole !== "raptor_ally") {
+        for (const rp of mp.remotePlayers.values()) {
+          if (rp.mapId && rp.mapId !== currentPresetId) continue;
+          if (!isOnSameFloor(rp.floor || 0, npc.floor)) continue;
+          const d = Math.hypot(rp.x - npc.x, rp.y - npc.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestTarget = { kind: "remote_player", entity: rp };
+          }
+        }
+      }
+      return bestTarget;
     }
     return null;
   }
@@ -24280,6 +24319,8 @@ body.touch-mode-active #hud-bottom {
     if (npc.burstCooldown > 0) npc.burstCooldown = Math.max(0, npc.burstCooldown - dt);
     if (npc.handsUpTimer > 0) npc.handsUpTimer = Math.max(0, npc.handsUpTimer - dt);
     if (npc.holdupCooldown > 0) npc.holdupCooldown = Math.max(0, npc.holdupCooldown - dt);
+    // In multiplayer servers, the Host runs authoritative NPC AI so both passive & attacking NPCs stay in the exact same place on every screen!
+    if (npc.syncedFromHost && mp && mp.currentServer && !mp.currentServer.isHost) return;
     if (npc.slipTimer > 0) {
       npc.slipTimer = Math.max(0, npc.slipTimer - dt);
       return;
@@ -24485,6 +24526,8 @@ body.touch-mode-active #hud-bottom {
           const kb = 440;
           if (targetObj.kind === "player") {
             damagePlayer(28, (dxT / distT) * kb, (dyT / distT) * kb);
+          } else if (targetObj.kind === "remote_player") {
+            sendNpcHitToRemotePlayer(tgt, 28, (dxT / distT) * kb, (dyT / distT) * kb, npc.name);
           } else if (tgt.isNpc && !tgt.dead) {
             damageNpc(tgt, 42, (dxT / distT) * kb, (dyT / distT) * kb, npc.nbCatchphrase);
           }
@@ -24684,15 +24727,15 @@ body.touch-mode-active #hud-bottom {
         if (npc.scpState === "docile") {
           npc.vx *= Math.pow(0.84, dt * 60);
           npc.vy *= Math.pow(0.84, dt * 60);
-          if (!isMenuOpen() && targetObj.kind === "player" && distT <= 940) {
-            const angPlayerTo096 = Math.atan2(npc.y - player.y, npc.x - player.x);
-            const playerFacing096 = Math.abs(angleDiff(angPlayerTo096, player.angle)) <= 0.48;
+          if (!isMenuOpen() && (targetObj.kind === "player" || targetObj.kind === "remote_player") && distT <= 940) {
+            const angPlayerTo096 = Math.atan2(npc.y - tgt.y, npc.x - tgt.x);
+            const playerFacing096 = Math.abs(angleDiff(angPlayerTo096, tgt.angle)) <= 0.48;
             // Solid walls & closed Blast Doors strictly block line of sight!
-            if (playerFacing096 && hasLineOfSight(player.x, player.y, npc.x, npc.y, currentFloor, false)) {
+            if (playerFacing096 && hasLineOfSight(tgt.x, tgt.y, npc.x, npc.y, targetFloor, false)) {
               provokeScp096(
                 npc,
-                "😭 YOU SAW ITS FACE!! (30.0s)",
-                "⚠️ YOU FACED SCP-096!! It stands up and cries for 30 seconds..."
+                "😭 SOMEONE SAW ITS FACE!! (30.0s)",
+                "⚠️ SCP-096 WAS PROVOKED!! It stands up and cries for 30 seconds..."
               );
             }
           }
@@ -24839,6 +24882,14 @@ body.touch-mode-active #hud-bottom {
               "TERMINATED BY SCP-096",
               "You looked at SCP-096's face. After killing its target, it sits back down until looked at again."
             );
+          } else if (targetObj.kind === "remote_player") {
+            npc.scpState = "docile";
+            npc.scpTimer = 0;
+            npc.scpDiving = false;
+            npc.vx = 0;
+            npc.vy = 0;
+            npc.vz = 0;
+            sendNpcHitToRemotePlayer(tgt, 999, nx * 800, ny * 800, "SCP-096", "scp_096");
           } else if (tgt.isNpc && !tgt.dead) {
             damageNpc(tgt, 260, nx * 1100, ny * 1100, "💀 SHREDDED!");
             if (tgt.dead) {
@@ -24916,6 +24967,9 @@ body.touch-mode-active #hud-bottom {
           npc.attackCooldown = 0.95;
           if (targetObj.kind === "player") {
             damagePlayer(55, (dxT / distT) * 260, (dyT / distT) * 260, "scp_049");
+            addFloatingText(npc.x, npc.y - 34, "🩺 I AM THE CURE.", "#90e0ef");
+          } else if (targetObj.kind === "remote_player") {
+            sendNpcHitToRemotePlayer(tgt, 55, (dxT / distT) * 260, (dyT / distT) * 260, "SCP-049", "scp_049");
             addFloatingText(npc.x, npc.y - 34, "🩺 I AM THE CURE.", "#90e0ef");
           } else if (tgt.isNpc && !tgt.dead) {
             damageNpc(tgt, 75, (dxT / distT) * 320, (dyT / distT) * 320, "🩺 CURED!");
@@ -25214,11 +25268,11 @@ body.touch-mode-active #hud-bottom {
           driving: Boolean(player.drivingKart),
         });
       }
-      // Host periodically syncs world objects so iPad & PC players always see the same objects!
+      // Host periodically syncs world objects & NPCs at ~5.5Hz so PC & iPad see every NPC in the exact same place!
       if (mp.currentServer.isHost && mp.remotePlayers.size > 0) {
         mpWorldSyncTimer -= dt;
         if (mpWorldSyncTimer <= 0) {
-          mpWorldSyncTimer = 0.45;
+          mpWorldSyncTimer = 0.18;
           mp.sendWorldSnapshot(buildHostWorldSnapshot());
         }
       }
@@ -29319,6 +29373,21 @@ body.touch-mode-active #hud-bottom {
     }
   }
 
+  function sendNpcHitToRemotePlayer(rp, amount, kbVx = 0, kbVy = 0, npcName = "Enemy", scpRole = null) {
+    if (!rp || !mp || !mp.currentServer || !mp.currentServer.isHost) return;
+    mp.sendRoomEvent({
+      type: "npc_hit",
+      targetId: rp.id,
+      dmg: Math.max(1, Math.round(amount)),
+      kbVx: Math.round(kbVx || 0),
+      kbVy: Math.round(kbVy || 0),
+      npcName: npcName || "Enemy",
+      scpRole: scpRole || null,
+    });
+    rp.hitFlash = 0.16;
+    spawnBurst(rp.x, rp.y, "#ff4d6d", 7, 0.85);
+  }
+
   function damageRemotePlayer(rp, amount, kbVx = 0, kbVy = 0, weaponName = "Attack") {
     if (!rp || !mp || !mp.currentServer || !mp.currentServer.pvp) return;
     const dmg = Math.max(1, Math.round(amount));
@@ -29345,6 +29414,8 @@ body.touch-mode-active #hud-bottom {
         p.floor || 0,
         Number((p.scaleFactor || 1).toFixed(2)),
         p.frozen ? 1 : 0,
+        p.hp !== null && p.hp !== undefined ? Math.round(p.hp) : -1,
+        p.scpState || "",
       ]);
     }
     return {
@@ -29373,7 +29444,7 @@ body.touch-mode-active #hud-bottom {
     for (let i = 0; i < list.length; i++) {
       const entry = list[i];
       if (!Array.isArray(entry) || entry.length < 5) continue;
-      const [netId, typeId, x, y, ang, fl, sc, fr] = entry;
+      const [netId, typeId, x, y, ang, fl, sc, fr, hpVal, scpSt] = entry;
       seen.add(netId);
       let existing = byNetId.get(netId);
       if (!existing) {
@@ -29385,6 +29456,8 @@ body.touch-mode-active #hud-bottom {
           existing.floor = fl || 0;
           existing.spawnAnim = 1;
           existing.frozen = Boolean(fr);
+          if (typeof hpVal === "number" && hpVal >= 0) existing.hp = hpVal;
+          if (scpSt) existing.scpState = scpSt;
           if (sc && Math.abs(sc - 1) > 0.05) {
             existing.scaleFactor = sc;
           }
@@ -29397,12 +29470,16 @@ body.touch-mode-active #hud-bottom {
           existing.y = y;
           existing.angle = ang;
         } else {
-          existing.x += (x - existing.x) * 0.45;
-          existing.y += (y - existing.y) * 0.45;
-          existing.angle += angleDiff(ang, existing.angle) * 0.45;
+          existing.x += (x - existing.x) * 0.55;
+          existing.y += (y - existing.y) * 0.55;
+          existing.angle += angleDiff(ang, existing.angle) * 0.55;
         }
+        existing.vx = 0;
+        existing.vy = 0;
         existing.floor = fl || 0;
         existing.frozen = Boolean(fr);
+        if (typeof hpVal === "number" && hpVal >= 0) existing.hp = hpVal;
+        if (scpSt) existing.scpState = scpSt;
         existing.syncedFromHost = true;
       }
     }
@@ -29797,6 +29874,16 @@ body.touch-mode-active #hud-bottom {
             player.vz = 0;
             lastHpShown = -1;
             updatePlayerHpHud();
+          }
+        } else if (evt.type === "npc_hit" && mp && evt.targetId === mp.clientId) {
+          if (evt.scpRole === "scp_096") {
+            triggerScpJumpscare(
+              "scp_096",
+              "TERMINATED BY SCP-096",
+              "SCP-096 caught you! After killing its target, it sits back down until looked at again."
+            );
+          } else {
+            damagePlayer(Math.max(1, Number(evt.dmg) || 15), Number(evt.kbVx) || 0, Number(evt.kbVy) || 0, evt.scpRole || null);
           }
         } else if (evt.type === "pvp_ko") {
           appendMpChat("⚔️ PvP", `${evt.attackerName || "Player"} KO'd ${evt.victimName || "Player"}!`, "#ff758f");
