@@ -2530,6 +2530,185 @@ body.touch-mode-active #hud-bottom {
   border-color: #e0aaff;
 }
 
+/* Secret Owner Code Modal & Bottom-Right Admin Bar */
+.owner-modal-overlay {
+  z-index: 160;
+}
+
+.owner-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd700 0%, #ff9f1c 55%, #9d4edd 100%);
+  flex-shrink: 0;
+}
+
+.owner-modal-window {
+  width: min(390px, 92vw);
+  background: rgba(18, 16, 28, 0.98);
+  border: 2px solid rgba(255, 215, 0, 0.65);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+.owner-code-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.owner-code-body input {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 215, 0, 0.45);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 10px 12px;
+  outline: none;
+}
+
+.owner-code-body input:focus {
+  border-color: #ffd700;
+}
+
+.owner-code-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.owner-unlock-btn {
+  flex: 1;
+  background: linear-gradient(135deg, #ffd700 0%, #ff9f1c 60%, #e85d04 100%);
+  border: 1.5px solid #fff3b0;
+  color: #1f1208;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 9px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.owner-unlock-btn:hover {
+  filter: brightness(1.08);
+}
+
+.owner-code-msg {
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 16px;
+  color: #ffd166;
+}
+
+.owner-admin-bar {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 18;
+  width: 248px;
+  background: rgba(20, 16, 32, 0.94);
+  border: 2px solid rgba(255, 215, 0, 0.72);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.owner-admin-bar.hidden {
+  display: none;
+}
+
+body.touch-mode-active .owner-admin-bar {
+  bottom: 242px;
+  right: max(14px, env(safe-area-inset-right));
+}
+
+.owner-bar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.owner-bar-title {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffd700;
+}
+
+.owner-bar-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.owner-bar-grid.hidden {
+  display: none;
+}
+
+.owner-act-btn {
+  padding: 7px 6px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.1s, filter 0.12s;
+}
+
+.owner-act-btn:hover {
+  filter: brightness(1.14);
+  transform: translateY(-1px);
+}
+
+.owner-act-btn:active {
+  transform: scale(0.94);
+}
+
+.owner-act-btn.mango {
+  background: linear-gradient(135deg, #ff9f1c, #e84855);
+  border-color: #ffe066;
+}
+
+.owner-act-btn.gold {
+  background: linear-gradient(135deg, #d4a017, #b45309);
+  border-color: #ffd700;
+}
+
+.owner-act-btn.purple {
+  background: linear-gradient(135deg, #7b2cbf, #5a189a);
+  border-color: #c77dff;
+}
+
+.owner-act-btn.purple.on {
+  background: linear-gradient(135deg, #ffd700, #ff9f1c);
+  border-color: #ffffff;
+  color: #1f1208;
+}
+
+.owner-act-btn.cyan {
+  background: linear-gradient(135deg, #0096c7, #023e8a);
+  border-color: #90e0ef;
+}
+
+.owner-act-btn.pink {
+  background: linear-gradient(135deg, #f72585, #b5179e);
+  border-color: #ff99c8;
+}
+
+.owner-act-btn.red {
+  background: linear-gradient(135deg, #d90429, #8d0801);
+  border-color: #ff758f;
+}
+
 @media (max-width: 700px) {
   #hud-top-right {
     display: none;
@@ -2693,6 +2872,22 @@ body.touch-mode-active #hud-bottom {
   <div id="hud-bottom">
     <div id="grav-status" class="grav-pill">Gravity Gun Ready — Hover a nearby prop &amp; hold Left Click</div>
     <div class="hotbar" id="hotbar"></div>
+  </div>
+
+  <!-- Owner Exclusive Bottom-Right Admin Bar -->
+  <div id="owner-admin-bar" class="owner-admin-bar hidden">
+    <div class="owner-bar-header">
+      <span class="owner-bar-title">👑 OWNER ADMIN</span>
+      <button id="owner-bar-collapse" class="hud-mini-btn" type="button" title="Collapse / Expand">▾</button>
+    </div>
+    <div id="owner-bar-grid" class="owner-bar-grid">
+      <button id="admin-mango-rain" class="owner-act-btn mango" type="button">🥭 Mango Rain</button>
+      <button id="admin-coins" class="owner-act-btn gold" type="button">💰 +500 Coins</button>
+      <button id="admin-god" class="owner-act-btn purple" type="button">⚡ God: OFF</button>
+      <button id="admin-storm" class="owner-act-btn cyan" type="button">🌪️ Chaos Storm</button>
+      <button id="admin-sheep" class="owner-act-btn pink" type="button">🐑 Sheep Bomb</button>
+      <button id="admin-launch" class="owner-act-btn red" type="button">🚀 Launch All</button>
+    </div>
   </div>
 
   <!-- Hold-Q Spawn Menu Overlay -->
@@ -2905,6 +3100,28 @@ body.touch-mode-active #hud-bottom {
         </div>
         <div id="mp-server-list" class="mp-server-list"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Secret Owner Code Modal (Click Character on Title Screen) -->
+  <div id="owner-code-modal" class="spawn-menu owner-modal-overlay hidden" aria-hidden="true">
+    <div class="owner-modal-window">
+      <div class="spawn-header">
+        <div class="spawn-title">
+          <span class="owner-dot"></span>
+          <h2>👑 Owner Access</h2>
+          <span class="spawn-sub">Enter the secret creator code</span>
+        </div>
+        <button id="owner-code-close" class="action-btn" type="button">Close</button>
+      </div>
+      <form id="owner-code-form" class="owner-code-body">
+        <input id="owner-code-input" type="password" maxlength="24" placeholder="Enter secret code..." autocomplete="off" />
+        <div class="owner-code-actions">
+          <button id="owner-code-submit" class="owner-unlock-btn" type="submit">🔓 Unlock Owner Mode</button>
+          <button id="owner-code-lock" class="action-btn danger hidden" type="button">🔒 Turn Off Owner</button>
+        </div>
+        <div id="owner-code-msg" class="owner-code-msg"></div>
+      </form>
     </div>
   </div>
 
@@ -12458,6 +12675,7 @@ body.touch-mode-active #hud-bottom {
           existing.floor = data.floor || 0;
           existing.dance = Boolean(data.dance);
           existing.driving = Boolean(data.driving);
+          existing.isOwner = Boolean(data.isOwner);
           existing.hp = typeof data.hp === "number" ? data.hp : 100;
           existing.updatedAt = now;
         } else {
@@ -12479,6 +12697,7 @@ body.touch-mode-active #hud-bottom {
             floor: data.floor || 0,
             dance: Boolean(data.dance),
             driving: Boolean(data.driving),
+            isOwner: Boolean(data.isOwner),
             hp: typeof data.hp === "number" ? data.hp : 100,
             updatedAt: now,
             chatText: "",
@@ -12852,6 +13071,21 @@ body.touch-mode-active #hud-bottom {
   const titleCoinsDisplayEl = document.getElementById("title-coins-display");
   const titleHatDisplayEl = document.getElementById("title-hat-display");
   const titlePlayBtn = document.getElementById("title-play-btn");
+  const ownerCodeModalEl = document.getElementById("owner-code-modal");
+  const ownerCodeCloseBtn = document.getElementById("owner-code-close");
+  const ownerCodeFormEl = document.getElementById("owner-code-form");
+  const ownerCodeInputEl = document.getElementById("owner-code-input");
+  const ownerCodeLockBtn = document.getElementById("owner-code-lock");
+  const ownerCodeMsgEl = document.getElementById("owner-code-msg");
+  const ownerAdminBarEl = document.getElementById("owner-admin-bar");
+  const ownerBarCollapseBtn = document.getElementById("owner-bar-collapse");
+  const ownerBarGridEl = document.getElementById("owner-bar-grid");
+  const adminMangoRainBtn = document.getElementById("admin-mango-rain");
+  const adminCoinsBtn = document.getElementById("admin-coins");
+  const adminGodBtn = document.getElementById("admin-god");
+  const adminStormBtn = document.getElementById("admin-storm");
+  const adminSheepBtn = document.getElementById("admin-sheep");
+  const adminLaunchBtn = document.getElementById("admin-launch");
   const titleMapsBtn = document.getElementById("title-maps-btn");
   const titleSavesBtn = document.getElementById("title-saves-btn");
   const titleShopBtn = document.getElementById("title-shop-btn");
@@ -12898,6 +13132,28 @@ body.touch-mode-active #hud-bottom {
   const SAVE_STORAGE_KEY = "mangos_mod_world_saves_v1";
   const SHOP_STORAGE_KEY = "mangos_mod_shop_v1";
   const SETTINGS_STORAGE_KEY = "mangos_mod_settings_v1";
+  const OWNER_STORAGE_KEY = "mangos_mod_owner_v1";
+  const OWNER_CODE_HASH = "251632af_e036bb4d";
+  let isOwnerMode = false;
+  let ownerGodMode = false;
+  let ownerMangoRainTimer = 0;
+  let ownerMangoRainTick = 0;
+  let titleHeroHitbox = { x: -999, y: -999, r: 0 };
+  function hashOwnerCode(raw) {
+    const s = String(raw || "").trim().toUpperCase();
+    let h1 = 2166136261 >>> 0;
+    let h2 = 5381 >>> 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 16777619) >>> 0;
+      h2 = ((h2 << 5) + h2 + c * (i + 7)) >>> 0;
+    }
+    return h1.toString(16) + "_" + h2.toString(16);
+  }
+  try {
+    isOwnerMode = localStorage.getItem(OWNER_STORAGE_KEY) === OWNER_CODE_HASH;
+  } catch (_) {}
   const gameSettings = {
     crateDropsEnabled: true,
     touchControlsMode: "auto", // "auto" | "on" | "off"
@@ -14097,6 +14353,7 @@ body.touch-mode-active #hud-bottom {
     spawnerMenuOpen: false,
     settingsMenuOpen: false,
     serversMenuOpen: false,
+    ownerCodeOpen: false,
   };
   let mp = null;
   let mpSyncTimer = 0;
@@ -14502,6 +14759,11 @@ body.touch-mode-active #hud-bottom {
   };
 
   function triggerScpJumpscare(role, titleText, reasonText) {
+    if (isOwnerMode && ownerGodMode) {
+      spawnBurst(player.x, player.y, "#ffd700", 12, 1.0);
+      addFloatingText(player.x, player.y - 36, "⚡ OWNER GOD IMMUNE!", "#ffd700");
+      return;
+    }
     if (scpDeathState.active) return;
     if (heldProp) releaseHeldProp(false);
     player.drivingKart = null;
@@ -17512,6 +17774,10 @@ body.touch-mode-active #hud-bottom {
   }
 
   function damagePlayer(amount, kbVx = 0, kbVy = 0, scpKillerRole = null) {
+    if (isOwnerMode && ownerGodMode) {
+      spawnBurst(player.x, player.y, "#ffd700", 6, 0.7);
+      return;
+    }
     const dmg = Math.max(1, Math.round(amount));
     player.hp = Math.max(0, player.hp - dmg);
     player.regenDelay = 4.0;
@@ -22428,6 +22694,7 @@ body.touch-mode-active #hud-bottom {
       input.spawnerMenuOpen ||
       input.settingsMenuOpen ||
       input.serversMenuOpen ||
+      input.ownerCodeOpen ||
       isTypingInInput()
     );
   }
@@ -22457,6 +22724,44 @@ body.touch-mode-active #hud-bottom {
       const mode = gameSettings.touchControlsMode;
       settingTouchModeBtn.textContent = mode === "auto" ? (detectedTouchDevice ? "AUTO (ON)" : "AUTO") : mode.toUpperCase();
       settingTouchModeBtn.classList.toggle("on", isTouchControlsEnabled());
+    }
+  }
+
+  function syncOwnerAdminUi() {
+    if (ownerAdminBarEl) {
+      const showBar = isOwnerMode && !titleScreenOpen && !scpDeathState.active;
+      ownerAdminBarEl.classList.toggle("hidden", !showBar);
+    }
+    if (adminGodBtn) {
+      adminGodBtn.textContent = ownerGodMode ? "⚡ God: ON" : "⚡ God: OFF";
+      adminGodBtn.classList.toggle("on", ownerGodMode);
+    }
+    if (ownerCodeLockBtn) {
+      ownerCodeLockBtn.classList.toggle("hidden", !isOwnerMode);
+    }
+  }
+
+  function openOwnerCodeModal() {
+    input.ownerCodeOpen = true;
+    if (ownerCodeModalEl) {
+      ownerCodeModalEl.classList.remove("hidden");
+      ownerCodeModalEl.setAttribute("aria-hidden", "false");
+    }
+    if (ownerCodeMsgEl) {
+      ownerCodeMsgEl.textContent = isOwnerMode ? "✅ Owner Access is ACTIVE on this device!" : "";
+    }
+    syncOwnerAdminUi();
+    if (ownerCodeInputEl) {
+      ownerCodeInputEl.value = "";
+      setTimeout(() => ownerCodeInputEl.focus(), 30);
+    }
+  }
+
+  function closeOwnerCodeModal() {
+    input.ownerCodeOpen = false;
+    if (ownerCodeModalEl) {
+      ownerCodeModalEl.classList.add("hidden");
+      ownerCodeModalEl.setAttribute("aria-hidden", "true");
     }
   }
 
@@ -22789,6 +23094,7 @@ body.touch-mode-active #hud-bottom {
     if (isTypingInInput()) {
       if (code === "Escape") {
         if (document.activeElement) document.activeElement.blur();
+        if (input.ownerCodeOpen) closeOwnerCodeModal();
         if (input.serversMenuOpen) {
           input.serversMenuOpen = false;
           syncMenuVisibility();
@@ -22798,13 +23104,14 @@ body.touch-mode-active #hud-bottom {
     }
 
     if (titleScreenOpen) {
-      if (code === "Escape" && (input.settingsMenuOpen || input.serversMenuOpen)) {
+      if (code === "Escape" && (input.settingsMenuOpen || input.serversMenuOpen || input.ownerCodeOpen)) {
         input.settingsMenuOpen = false;
         input.serversMenuOpen = false;
+        closeOwnerCodeModal();
         syncMenuVisibility();
         return;
       }
-      if (code === "Enter" && !e.repeat && !input.settingsMenuOpen && !input.serversMenuOpen) {
+      if (code === "Enter" && !e.repeat && !input.settingsMenuOpen && !input.serversMenuOpen && !input.ownerCodeOpen) {
         closeTitleScreenAndPlay(selectedTitleMapId, false);
       }
       return;
@@ -24111,6 +24418,37 @@ body.touch-mode-active #hud-bottom {
 
       if (hit) {
         thrownMangos.splice(i, 1);
+      }
+    }
+
+    // 🥭 Owner Admin Power: MANGO RAIN (rains throwable mangoes from the sky!)
+    if (ownerMangoRainTimer > 0) {
+      ownerMangoRainTimer = Math.max(0, ownerMangoRainTimer - dt);
+      ownerMangoRainTick -= dt;
+      if (ownerMangoRainTick <= 0) {
+        ownerMangoRainTick = 0.11;
+        const batch = [];
+        for (let k = 0; k < 2; k++) {
+          const rx = Math.max(WALL_MARGIN + 30, Math.min(WORLD_W - WALL_MARGIN - 30, player.x + (Math.random() - 0.5) * 900));
+          const ry = Math.max(WALL_MARGIN + 30, Math.min(WORLD_H - WALL_MARGIN - 30, player.y - 360 + (Math.random() - 0.5) * 260));
+          const vx = (Math.random() - 0.5) * 260;
+          const vy = 560 + Math.random() * 340;
+          thrownMangos.push({
+            x: rx,
+            y: ry,
+            vx,
+            vy,
+            spin: Math.random() * Math.PI * 2,
+            angVel: (Math.random() < 0.5 ? 1 : -1) * 20,
+            floor: currentFloor,
+            life: 1.4,
+            isRemoteVisual: false,
+          });
+          batch.push({ x: Math.round(rx), y: Math.round(ry), vx: Math.round(vx), vy: Math.round(vy) });
+        }
+        if (mp && mp.currentServer) {
+          mp.sendRoomEvent({ type: "mango_throw", mangos: batch, floor: currentFloor });
+        }
       }
     }
 
@@ -26949,7 +27287,7 @@ body.touch-mode-active #hud-bottom {
       mpSyncTimer -= dt;
       mpIdleTimer -= dt;
       const activeItem = getActiveItem();
-      const stateKey = `${Math.round(player.x / 2)},${Math.round(player.y / 2)},${Math.round(player.z * 20)},${Math.round(player.angle * 15)},${equippedHatId || ""},${activeItem.id},${currentPresetId},${currentFloor},${player.danceTimer > 0 ? 1 : 0},${Math.round(player.hp)}`;
+      const stateKey = `${Math.round(player.x / 2)},${Math.round(player.y / 2)},${Math.round(player.z * 20)},${Math.round(player.angle * 15)},${equippedHatId || ""},${activeItem.id},${currentPresetId},${currentFloor},${player.danceTimer > 0 ? 1 : 0},${Math.round(player.hp)},${isOwnerMode ? 1 : 0}`;
       if ((mpSyncTimer <= 0 && stateKey !== mpLastSentKey) || mpIdleTimer <= 0) {
         mpSyncTimer = 0.065;
         mpIdleTimer = 0.7;
@@ -26966,6 +27304,7 @@ body.touch-mode-active #hud-bottom {
           floor: currentFloor,
           dance: player.danceTimer > 0,
           driving: Boolean(player.drivingKart),
+          isOwner: isOwnerMode,
         });
       }
       // Host periodically syncs world objects & NPCs at ~5.5Hz so PC & iPad see every NPC in the exact same place!
@@ -29206,6 +29545,19 @@ body.touch-mode-active #hud-bottom {
     }
 
     ctx.restore();
+
+    if (isOwnerMode && ownerGodMode) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 215, 0, ${0.65 + Math.sin(timeSec * 8) * 0.25})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, (player.radius + 9) * jumpScale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (isOwnerMode) {
+      drawTag(player.x, player.y - player.radius * jumpScale - 24, "👑 OWNER", "#ffd700", "rgba(74, 20, 140, 0.94)");
+    }
   }
 
   function drawBulletsAndEffects(camLeft, camTop, camRight, camBottom) {
@@ -30648,6 +31000,7 @@ body.touch-mode-active #hud-bottom {
     renderTitleDrawer();
     if (typeof updateMpUi === "function") updateMpUi();
     syncTouchControlsVisibility();
+    syncOwnerAdminUi();
   }
 
   function closeTitleScreenAndPlay(mapId = selectedTitleMapId, openShopHats = false) {
@@ -30656,6 +31009,7 @@ body.touch-mode-active #hud-bottom {
     titleScreenEl.classList.add("hidden");
     if (typeof updateMpUi === "function") updateMpUi();
     syncTouchControlsVisibility();
+    syncOwnerAdminUi();
     if (mapId && mapId !== currentPresetId) {
       setWorldPreset(mapId);
     } else {
@@ -31013,6 +31367,9 @@ body.touch-mode-active #hud-bottom {
     const heroX = hx;
     const heroY = hy + 72 * sc + Math.sin(t * 3.2) * 5 * sc;
     const heroR = 54 * sc;
+    titleHeroHitbox.x = heroX;
+    titleHeroHitbox.y = heroY;
+    titleHeroHitbox.r = heroR * 1.48;
 
     // Ground shadow under Hero
     c.fillStyle = "rgba(0, 0, 0, 0.36)";
@@ -31689,8 +32046,15 @@ body.touch-mode-active #hud-bottom {
       }
       ctx.restore();
 
-      // Nickname badge above remote player!
-      drawTag(rp.x, rp.y - r * sc - 18, rp.name, "#ffffff", "rgba(15, 23, 42, 0.88)");
+      // Nickname badge above remote player (with 👑 OWNER tag if Creator!)
+      const displayName = rp.isOwner ? `👑 OWNER • ${rp.name}` : rp.name;
+      drawTag(
+        rp.x,
+        rp.y - r * sc - 18,
+        displayName,
+        rp.isOwner ? "#ffd700" : "#ffffff",
+        rp.isOwner ? "rgba(74, 20, 140, 0.94)" : "rgba(15, 23, 42, 0.88)"
+      );
 
       // PvP HP bar above remote player when damaged!
       if (mp && mp.currentServer && mp.currentServer.pvp && typeof rp.hp === "number" && rp.hp < 100) {
@@ -32176,6 +32540,11 @@ body.touch-mode-active #hud-bottom {
           shockwaves.push({ x: Number(evt.x) || 1200, y: Number(evt.y) || 900, r: 16, maxR: 220, alpha: 0.85, color: "#ffd166" });
           addFloatingText(Number(evt.x) || 1200, (Number(evt.y) || 900) - 44, "📯 BWAAA!!", "#ffd166");
         } else if (evt.type === "pvp_hit" && mp && evt.targetId === mp.clientId && mp.currentServer && mp.currentServer.pvp) {
+          if (isOwnerMode && ownerGodMode) {
+            spawnBurst(player.x, player.y, "#ffd700", 8, 0.8);
+            addFloatingText(player.x, player.y - 34, "⚡ GOD MODE!", "#ffd700");
+            return;
+          }
           const dmg = Math.max(1, Math.round(Number(evt.dmg) || 15));
           player.hp = Math.max(0, player.hp - dmg);
           player.hurtFlash = 0.35;
@@ -32551,8 +32920,192 @@ body.touch-mode-active #hud-bottom {
     });
   }
 
+  // --- Secret Owner Unlock (Click Main Character on Title Screen) & Admin Bar Powers ---
+  if (titleArtCanvas) {
+    titleArtCanvas.addEventListener("pointerdown", (e) => {
+      if (!titleScreenOpen || input.ownerCodeOpen || input.settingsMenuOpen || input.serversMenuOpen) return;
+      const rect = titleArtCanvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      if (Math.hypot(cx - titleHeroHitbox.x, cy - titleHeroHitbox.y) <= titleHeroHitbox.r) {
+        audio.ensureContext();
+        audio.playPickup();
+        openOwnerCodeModal();
+      }
+    });
+  }
+  if (ownerCodeCloseBtn) ownerCodeCloseBtn.addEventListener("click", () => closeOwnerCodeModal());
+  if (ownerCodeModalEl) {
+    ownerCodeModalEl.addEventListener("click", (e) => {
+      if (e.target === ownerCodeModalEl) closeOwnerCodeModal();
+    });
+  }
+  if (ownerCodeFormEl && ownerCodeInputEl) {
+    ownerCodeFormEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      audio.ensureContext();
+      const entered = ownerCodeInputEl.value;
+      if (hashOwnerCode(entered) === OWNER_CODE_HASH) {
+        isOwnerMode = true;
+        try { localStorage.setItem(OWNER_STORAGE_KEY, OWNER_CODE_HASH); } catch (_) {}
+        audio.playPinataBurst();
+        syncOwnerAdminUi();
+        if (ownerCodeMsgEl) {
+          ownerCodeMsgEl.style.color = "#80ed99";
+          ownerCodeMsgEl.textContent = "👑 OWNER ACCESS UNLOCKED! Admin Bar enabled!";
+        }
+        showToast("👑 OWNER ACCESS UNLOCKED!! Welcome back, Creator!");
+        setTimeout(() => closeOwnerCodeModal(), 750);
+      } else {
+        audio.playNpcHit();
+        if (ownerCodeMsgEl) {
+          ownerCodeMsgEl.style.color = "#ff758f";
+          ownerCodeMsgEl.textContent = "❌ Wrong code!";
+        }
+        ownerCodeInputEl.select();
+      }
+    });
+  }
+  if (ownerCodeLockBtn) {
+    ownerCodeLockBtn.addEventListener("click", () => {
+      isOwnerMode = false;
+      ownerGodMode = false;
+      try { localStorage.removeItem(OWNER_STORAGE_KEY); } catch (_) {}
+      syncOwnerAdminUi();
+      if (ownerCodeMsgEl) {
+        ownerCodeMsgEl.style.color = "#cbd5e1";
+        ownerCodeMsgEl.textContent = "🔒 Owner Mode turned OFF.";
+      }
+      showToast("🔒 Owner Mode disabled");
+    });
+  }
+  if (ownerBarCollapseBtn && ownerBarGridEl) {
+    ownerBarCollapseBtn.addEventListener("click", () => {
+      const hidden = ownerBarGridEl.classList.toggle("hidden");
+      ownerBarCollapseBtn.textContent = hidden ? "▴" : "▾";
+    });
+  }
+  if (adminMangoRainBtn) {
+    adminMangoRainBtn.addEventListener("click", () => {
+      if (!isOwnerMode) return;
+      audio.ensureContext();
+      ownerMangoRainTimer = 3.6;
+      ownerMangoRainTick = 0.02;
+      audio.playPinataBurst();
+      addFloatingText(player.x, player.y - 46, "👑🥭 MANGO RAIN!!", "#ffd166");
+      showToast("👑🥭 OWNER POWER: MANGO RAIN ACTIVATED!!");
+      if (mp && mp.currentServer) mp.sendChat("👑 Summoned MANGO RAIN!! 🥭🌧️");
+    });
+  }
+  if (adminCoinsBtn) {
+    adminCoinsBtn.addEventListener("click", () => {
+      if (!isOwnerMode) return;
+      audio.ensureContext();
+      awardCoins(500, "👑 Owner Coin Grant!", player.x, player.y - 34);
+      audio.playPinataBurst();
+      spawnBurst(player.x, player.y, "#ffd700", 24, 1.3);
+      shockwaves.push({ x: player.x, y: player.y, r: 12, maxR: 130, alpha: 0.9, color: "#ffd700" });
+    });
+  }
+  if (adminGodBtn) {
+    adminGodBtn.addEventListener("click", () => {
+      if (!isOwnerMode) return;
+      audio.ensureContext();
+      ownerGodMode = !ownerGodMode;
+      if (ownerGodMode) {
+        player.hp = player.maxHp;
+        lastHpShown = -1;
+        updatePlayerHpHud();
+      }
+      syncOwnerAdminUi();
+      audio.playPickup();
+      showToast(ownerGodMode ? "⚡ OWNER GOD MODE: ON (Invincible!)" : "⚡ Owner God Mode: OFF");
+    });
+  }
+  if (adminStormBtn) {
+    adminStormBtn.addEventListener("click", () => {
+      if (!isOwnerMode) return;
+      audio.ensureContext();
+      const tx = Math.max(WALL_MARGIN + 80, Math.min(WORLD_W - WALL_MARGIN - 80, player.x + Math.cos(player.angle) * 220));
+      const ty = Math.max(WALL_MARGIN + 80, Math.min(WORLD_H - WALL_MARGIN - 80, player.y + Math.sin(player.angle) * 220));
+      spawnTornadoAt(tx, ty);
+      for (let k = 0; k < 3; k++) {
+        const lx = Math.max(WALL_MARGIN + 60, Math.min(WORLD_W - WALL_MARGIN - 60, player.x + (Math.random() - 0.5) * 520));
+        const ly = Math.max(WALL_MARGIN + 60, Math.min(WORLD_H - WALL_MARGIN - 60, player.y + (Math.random() - 0.5) * 420));
+        strikeLightningAt(lx, ly, 95, 130, false);
+      }
+      showToast("👑🌪️ OWNER CHAOS STORM UNLEASHED!!");
+      if (mp && mp.currentServer) mp.sendChat("👑 Unleashed a CHAOS STORM!! 🌪️⚡");
+    });
+  }
+  if (adminSheepBtn) {
+    adminSheepBtn.addEventListener("click", () => {
+      if (!isOwnerMode) return;
+      audio.ensureContext();
+      audio.playSheepBaa();
+      audio.playPinataBurst();
+      const snap = props.slice();
+      for (let i = 0; i < snap.length; i++) {
+        const p = snap[i];
+        if (!p.isNpc || p.dead || p.npcRole === "sheep" || !isOnSameFloor(p.floor, currentFloor)) continue;
+        if (Math.hypot(p.x - player.x, p.y - player.y) > 540) continue;
+        if (p.npcRole === "scp_096") {
+          p.woolDisguiseTimer = 8.0;
+          continue;
+        }
+        const sx = p.x, sy = p.y, sf = p.floor || 0;
+        const idx = props.indexOf(p);
+        if (idx !== -1) props.splice(idx, 1);
+        broadcastPropRemove(p);
+        const sh = createProp("npc_sheep", sx, sy, Math.random() * Math.PI * 2);
+        if (sh) {
+          sh.floor = sf;
+          sh.isSuperBouncy = true;
+          sh.restitution = 1.18;
+          sh.vz = 2.0;
+        }
+      }
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2;
+        const px = Math.max(WALL_MARGIN + 60, Math.min(WORLD_W - WALL_MARGIN - 60, player.x + Math.cos(a) * 145));
+        const py = Math.max(WALL_MARGIN + 60, Math.min(WORLD_H - WALL_MARGIN - 60, player.y + Math.sin(a) * 145));
+        const pin = createProp("pinata", px, py, 0);
+        if (pin) {
+          pin.floor = currentFloor;
+          pin.vz = 1.8;
+        }
+      }
+      showToast("👑🐑 SHEEP & PIÑATA BOMB DEPLOYED!!");
+    });
+  }
+  if (adminLaunchBtn) {
+    adminLaunchBtn.addEventListener("click", () => {
+      if (!isOwnerMode) return;
+      audio.ensureContext();
+      audio.playBoing();
+      camera.shake = 12;
+      shockwaves.push({ x: player.x, y: player.y, r: 20, maxR: 420, alpha: 0.95, color: "#ffd700" });
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (p.dead || p.exploded || p.frozen || p === player.drivingKart || !isOnSameFloor(p.floor, currentFloor)) continue;
+        const dx = p.x - player.x;
+        const dy = p.y - player.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > 780) continue;
+        p.vx += (dx / d) * 1250;
+        p.vy += (dy / d) * 1250;
+        p.vz = Math.max(p.vz || 0, 3.2);
+        p.angVel += (Math.random() - 0.5) * 22;
+        p.flingGlide = 0.85;
+      }
+      addFloatingText(player.x, player.y - 46, "👑🚀 MEGA LAUNCH!!", "#ffd700");
+      showToast("👑🚀 LAUNCHED EVERYTHING INTO ORBIT!!");
+    });
+  }
+
   loadShopState();
   syncTouchControlsVisibility();
+  syncOwnerAdminUi();
   syncDynamicWallsFromPreset(currentPresetId);
   updatePlayerHpHud();
   renderHotbar();
