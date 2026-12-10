@@ -18640,6 +18640,7 @@ body.touch-mode-active .owner-admin-bar {
       isSupplyCrate: Boolean(def.isSupplyCrate),
       scpState: def.npcRole === "scp_096" ? "docile" : null,
       scpSpawnWait: def.npcRole === "scp_096" ? 5.0 : 0,
+      scpTargetNpcUid: null,
       scpTimer: 0,
       scpChaseElapsed: 0,
       scpSoundTimer: 0,
@@ -19215,7 +19216,7 @@ body.touch-mode-active .owner-admin-bar {
     }
   }
 
-  function provokeScp096(npc, floatMsg, toastMsg) {
+  function provokeScp096(npc, floatMsg, toastMsg, targetNpc = null) {
     if (!npc || npc.npcRole !== "scp_096" || npc.scpState !== "docile") return;
     if ((npc.scpSpawnWait || 0) > 0) {
       if ((npc.scpWaitMsgCd || 0) <= 0) {
@@ -19224,6 +19225,7 @@ body.touch-mode-active .owner-admin-bar {
       }
       return;
     }
+    npc.scpTargetNpcUid = targetNpc && targetNpc.isNpc && !targetNpc.dead ? targetNpc.uid : null;
     npc.scpState = "crying";
     npc.scpTimer = 30.0;
     npc.scpSoundTimer = 0.05;
@@ -27030,6 +27032,25 @@ body.touch-mode-active .owner-admin-bar {
       return null;
     }
 
+    if (npc.npcRole === "scp_096" && npc.scpTargetNpcUid) {
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (p.isNpc && !p.dead && p.uid === npc.scpTargetNpcUid) {
+          return { kind: "npc", entity: p };
+        }
+      }
+      // Target NPC is already gone — calm SCP-096 right back down to sitting!
+      npc.scpTargetNpcUid = null;
+      if (npc.scpState === "crying" || npc.scpState === "chasing") {
+        npc.scpState = "docile";
+        npc.scpTimer = 0;
+        npc.scpChaseElapsed = 0;
+        npc.scpDiving = false;
+        npc.vx = 0;
+        npc.vy = 0;
+      }
+    }
+
     if (
       npc.npcRole === "bat" ||
       npc.npcRole === "rifle" ||
@@ -27118,11 +27139,21 @@ body.touch-mode-active .owner-admin-bar {
       }
       if (spotted096) {
         npc.fleeScpTarget = spotted096;
-        npc.fleeScpTimer = 4.6;
+        npc.fleeScpTimer = Math.max(npc.fleeScpTimer || 0, 4.6);
         if ((npc.uhOhCooldown || 0) <= 0) {
           npc.uhOhCooldown = 4.2;
           addFloatingText(npc.x, npc.y - 34, "😱 Uh oh!", "#ffe066");
           if ((npc.z || 0) <= 0.05) npc.vz = 1.25;
+        }
+        // NPCs looking at SCP-096 ALSO activate it (after its 5s spawn wait) & become its chase target!
+        if (!isMenuOpen() && spotted096.scpState === "docile" && (spotted096.scpSpawnWait || 0) <= 0) {
+          npc.fleeScpTimer = 35.0;
+          provokeScp096(
+            spotted096,
+            "😭 AN NPC SAW ITS FACE!! (30.0s)",
+            `⚠️ ${npc.name || "An NPC"} looked at SCP-096!! It cries for 30s before hunting them down!`,
+            npc
+          );
         }
       }
       if (npc.fleeScpTimer > 0 && npc.fleeScpTarget && !npc.fleeScpTarget.dead) {
@@ -27768,8 +27799,10 @@ body.touch-mode-active .owner-admin-bar {
           } else if (tgt.isNpc && !tgt.dead) {
             damageNpc(tgt, 260, nx * 1100, ny * 1100, "💀 SHREDDED!");
             if (tgt.dead) {
+              npc.scpTargetNpcUid = null;
               npc.scpState = "docile";
               npc.scpTimer = 0;
+              npc.scpChaseElapsed = 0;
               npc.scpDiving = false;
               npc.vx = 0;
               npc.vy = 0;
