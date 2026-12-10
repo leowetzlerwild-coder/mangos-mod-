@@ -4638,6 +4638,71 @@ body.touch-mode-active .owner-admin-bar {
       }
     }
 
+    // 🛋️ Mellow lo-fi chill groove for the Dark Maze Safe Zone Boombox!
+    playChillBeat(step = 0) {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Warm Rhodes-style major-7th / minor-9th lo-fi chord progression (4 chords x 4 beats)
+      const chords = [
+        [261.63, 329.63, 392.0, 493.88], // Cmaj7
+        [220.0, 261.63, 329.63, 392.0],  // Am7
+        [174.61, 220.0, 261.63, 329.63], // Fmaj7
+        [196.0, 246.94, 293.66, 349.23], // G7
+      ];
+      const chord = chords[Math.floor(step / 4) % chords.length];
+      const beat = step % 4;
+      // Soft electric-piano chord strum on beat 0 & gentle melody pluck on beats 1-3
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(980, now);
+      filter.connect(ctx.destination);
+
+      if (beat === 0) {
+        for (let i = 0; i < chord.length; i++) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(chord[i], now + i * 0.025);
+          g.gain.setValueAtTime(0.001, now + i * 0.025);
+          g.gain.linearRampToValueAtTime(0.036, now + i * 0.025 + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+          osc.connect(g);
+          g.connect(filter);
+          osc.start(now + i * 0.025);
+          osc.stop(now + 0.68);
+        }
+      } else {
+        const note = chord[(beat + Math.floor(step / 4)) % chord.length] * (beat === 2 ? 2 : 1);
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(note, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.032, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.34);
+        osc.connect(g);
+        g.connect(filter);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      }
+
+      // Soft warm lo-fi sub thump on beats 0 & 2
+      if (beat === 0 || beat === 2) {
+        const kick = ctx.createOscillator();
+        const kg = ctx.createGain();
+        kick.type = "sine";
+        kick.frequency.setValueAtTime(92, now);
+        kick.frequency.exponentialRampToValueAtTime(40, now + 0.14);
+        kg.gain.setValueAtTime(0.09, now);
+        kg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        kick.connect(kg);
+        kg.connect(ctx.destination);
+        kick.start(now);
+        kick.stop(now + 0.17);
+      }
+    }
+
     playDinoRoar() {
       const ctx = this.ensureContext();
       if (!ctx) return;
@@ -13518,6 +13583,10 @@ body.touch-mode-active .owner-admin-bar {
     const bottomWall = Array.from({ length: rows }, () => Array(cols).fill(true));
     const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
 
+    // Pre-reserve the hidden 2x1 Chill Safe Room at cells (5,3) & (6,3) so it has ONLY ONE secret entrance!
+    visited[3][5] = true;
+    visited[3][6] = true;
+
     const stack = [[0, rows - 1]];
     visited[rows - 1][0] = true;
     while (stack.length > 0) {
@@ -13552,15 +13621,23 @@ body.touch-mode-active .owner-admin-bar {
       if (!carved) stack.pop();
     }
 
-    // Open two starter corridors out of SW start cell + sparse loops so chases stay spooky & fair
+    // Open two starter corridors out of SW start cell + sparse loops (never breaching the Chill Safe Room!)
     rightWall[rows - 1][0] = false;
     bottomWall[rows - 2][0] = false;
+    const isSafeCell = (c, r) => r === 3 && (c === 5 || c === 6);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        if (c < cols - 1 && rightWall[r][c] && rand() < 0.1) rightWall[r][c] = false;
-        if (r < rows - 1 && bottomWall[r][c] && rand() < 0.1) bottomWall[r][c] = false;
+        if (c < cols - 1 && rightWall[r][c] && !isSafeCell(c, r) && !isSafeCell(c + 1, r) && rand() < 0.1) {
+          rightWall[r][c] = false;
+        }
+        if (r < rows - 1 && bottomWall[r][c] && !isSafeCell(c, r) && !isSafeCell(c, r + 1) && rand() < 0.1) {
+          bottomWall[r][c] = false;
+        }
       }
     }
+    // Merge Chill Safe Room cells (5,3) & (6,3) and open its SINGLE doorway from cell (5,4)!
+    rightWall[3][5] = false;
+    bottomWall[3][5] = false;
 
     const walls = [];
     const thick = 54;
@@ -13955,12 +14032,13 @@ body.touch-mode-active .owner-admin-bar {
     dark_maze: {
       id: "dark_maze",
       name: "🔦 The Dark Maze",
-      desc: "Massive pitch-black labyrinth with extra-thick walls — you can ONLY see with your wall-blocked flashlight!",
+      desc: "Massive pitch-black labyrinth with thick walls, wall-blocked flashlight & a hidden Chill Safe Room!",
       gravityScale: 1.0,
       iceMode: false,
       playerDrag: 8.5,
       isDarkMaze: true,
       mazeMeta: { cols: 11, rows: 8, cell: 200, ox: 100, oy: 100 },
+      safeRoom: { x: 1127, y: 727, w: 346, h: 162, doorX: 1200, doorY: 896, doorW: 146 },
       walls: buildDarkMazeWalls(),
     },
   };
@@ -14701,6 +14779,8 @@ body.touch-mode-active .owner-admin-bar {
         if (nc < 0 || nc >= m.cols || nr < 0 || nr >= m.rows) continue;
         const nIdx = nr * m.cols + nc;
         if (visited[nIdx]) continue;
+        // Keep NPCs from pathfinding into the Dark Maze Chill Safe Room!
+        if (preset.safeRoom && nr === 3 && (nc === 5 || nc === 6)) continue;
         const nPos = cellCenter(nc, nr);
         if (!hasLineOfSight(cPos.x, cPos.y, nPos.x, nPos.y, 0, false)) continue;
         visited[nIdx] = 1;
@@ -14814,6 +14894,14 @@ body.touch-mode-active .owner-admin-bar {
       pts.push({ x: ox + dx * t, y: oy + dy * t });
     }
     return pts;
+  }
+
+  let wasInDarkSafeRoom = false;
+  function isPointInDarkSafeRoom(x, y, pad = 0) {
+    if (currentPresetId !== "dark_maze") return false;
+    const sr = WORLD_PRESETS.dark_maze.safeRoom;
+    if (!sr) return false;
+    return x >= sr.x - pad && x <= sr.x + sr.w + pad && y >= sr.y - pad && y <= sr.y + sr.h + pad;
   }
 
   // Fast BFS around unbreakable walls (so SCP-096 navigates around Cell 173's unbreakable walls while still smashing breakable ones!)
@@ -14933,6 +15021,9 @@ body.touch-mode-active .owner-admin-bar {
   };
 
   function triggerScpJumpscare(role, titleText, reasonText) {
+    if (isPointInDarkSafeRoom(player.x, player.y)) {
+      return;
+    }
     if (isOwnerMode && ownerGodMode) {
       spawnBurst(player.x, player.y, "#ffd700", 12, 1.0);
       addFloatingText(player.x, player.y - 36, "⚡ OWNER GOD IMMUNE!", "#ffd700");
@@ -16656,6 +16747,80 @@ body.touch-mode-active .owner-admin-bar {
       wctx.fillText("🔦 START", 200, 1555);
       wctx.fillStyle = "#80ed99";
       wctx.fillText("🏆 DARK EXIT", 2200, 155);
+
+      // 🛋️ HIDDEN CHILL SAFE ROOM (cells 5,3 & 6,3 — invisible from outside until you step in!)
+      const sr = preset.safeRoom;
+      if (sr) {
+        // Warm cozy hardwood lounge floor
+        wctx.fillStyle = "#5c3d2e";
+        wctx.fillRect(sr.x - 4, sr.y - 4, sr.w + 8, sr.h + 10);
+        wctx.strokeStyle = "rgba(32, 18, 12, 0.45)";
+        wctx.lineWidth = 1.6;
+        for (let py = sr.y + 12; py < sr.y + sr.h; py += 16) {
+          wctx.beginPath();
+          wctx.moveTo(sr.x, py);
+          wctx.lineTo(sr.x + sr.w, py);
+          wctx.stroke();
+        }
+        // Plush lo-fi chill rug in the center of the lounge
+        wctx.fillStyle = "#3a245c";
+        Props.roundRect(wctx, sr.x + 28, sr.y + 24, sr.w - 56, sr.h - 46, 14);
+        wctx.fill();
+        wctx.strokeStyle = "#ffd166";
+        wctx.lineWidth = 2.5;
+        Props.roundRect(wctx, sr.x + 34, sr.y + 30, sr.w - 68, sr.h - 58, 10);
+        wctx.stroke();
+        wctx.strokeStyle = "rgba(76, 201, 240, 0.45)";
+        wctx.lineWidth = 1.8;
+        Props.roundRect(wctx, sr.x + 42, sr.y + 38, sr.w - 84, sr.h - 74, 7);
+        wctx.stroke();
+
+        // Cozy chill beanbags & coffee table nook
+        wctx.fillStyle = "#f28482";
+        wctx.beginPath();
+        wctx.arc(sr.x + 210, sr.y + 58, 22, 0, Math.PI * 2);
+        wctx.fill();
+        wctx.fillStyle = "#80ed99";
+        wctx.beginPath();
+        wctx.arc(sr.x + 212, sr.y + 114, 22, 0, Math.PI * 2);
+        wctx.fill();
+        wctx.fillStyle = "#8d5524";
+        Props.roundRect(wctx, sr.x + 244, sr.y + 52, 42, 66, 8);
+        wctx.fill();
+        wctx.strokeStyle = "#ddb892";
+        wctx.lineWidth = 1.8;
+        Props.roundRect(wctx, sr.x + 244, sr.y + 52, 42, 66, 8);
+        wctx.stroke();
+
+        // Warm pastel fairy lights lining the inner lounge wall
+        const fairyColors = ["#ffd166", "#ff9f1c", "#f72585", "#4cc9f0", "#80ed99"];
+        for (let fx = sr.x + 14, fi = 0; fx < sr.x + sr.w - 10; fx += 24, fi++) {
+          wctx.fillStyle = fairyColors[fi % fairyColors.length];
+          wctx.beginPath();
+          wctx.arc(fx, sr.y + 8, 3.6, 0, Math.PI * 2);
+          wctx.fill();
+        }
+
+        // Chill Safe Zone lounge floor sign
+        wctx.font = "900 13px -apple-system, BlinkMacSystemFont, sans-serif";
+        wctx.fillStyle = "#ffe066";
+        wctx.fillText("🛋️ CHILL SAFE ZONE", sr.x + 112, sr.y + 72);
+        wctx.font = "800 10px -apple-system, BlinkMacSystemFont, sans-serif";
+        wctx.fillStyle = "#90e0ef";
+        wctx.fillText("NO NPCS CAN ENTER", sr.x + 112, sr.y + 92);
+
+        // Subtle mysterious dark threshold mat outside the single entrance
+        wctx.fillStyle = "rgba(90, 58, 128, 0.32)";
+        Props.roundRect(wctx, sr.doorX - 54, sr.doorY + 12, 108, 22, 6);
+        wctx.fill();
+        wctx.strokeStyle = "rgba(255, 209, 102, 0.35)";
+        wctx.lineWidth = 1.5;
+        Props.roundRect(wctx, sr.doorX - 54, sr.doorY + 12, 108, 22, 6);
+        wctx.stroke();
+        wctx.font = "800 10px -apple-system, BlinkMacSystemFont, sans-serif";
+        wctx.fillStyle = "rgba(255, 224, 102, 0.65)";
+        wctx.fillText("✨ ???", sr.doorX, sr.doorY + 23);
+      }
     } else {
       // Classic Flatgrass Yard
       wctx.fillStyle = "#5f7d55";
@@ -17922,6 +18087,7 @@ body.touch-mode-active .owner-admin-bar {
       camera.x = player.x;
       camera.y = player.y;
       nightBlend = 1;
+      wasInDarkSafeRoom = false;
 
       props.length = 0;
       deadNpcs.length = 0;
@@ -17931,6 +18097,9 @@ body.touch-mode-active .owner-admin-bar {
         ["crowbar", 242, 1575, 0],
         ["matchbox", 242, 1628, 0],
         ["assault_rifle", 164, 1632, 0],
+        // 🛋️ Hidden Chill Safe Room snacks (inside cells 5,3 & 6,3)
+        ["food_smoothie", 1392, 795, 0],
+        ["food_pizza", 1392, 830, 0.25],
         // Far NE Corner Treasure Goal!
         ["supply_crate", 2200, 210, 0],
         ["food_golden_mango", 2158, 240, 0],
@@ -17948,6 +18117,14 @@ body.touch-mode-active .owner-admin-bar {
         const p = createProp(id, x, y, ang);
         if (p) p.spawnAnim = 1;
       });
+      // 🎵 Pre-spawn the Chill Safe Room Boombox ALREADY ON!
+      const chillBox = createProp("boombox", 1438, 770, Math.PI);
+      if (chillBox) {
+        chillBox.spawnAnim = 1;
+        chillBox.activeOn = true;
+        chillBox.isChillBoombox = true;
+        chillBox.contraptionTimer = 0.25;
+      }
       input.spawnMenuOpen = false;
       syncMenuVisibility();
     } else {
@@ -18040,6 +18217,10 @@ body.touch-mode-active .owner-admin-bar {
   }
 
   function damagePlayer(amount, kbVx = 0, kbVy = 0, scpKillerRole = null) {
+    if (isPointInDarkSafeRoom(player.x, player.y)) {
+      spawnBurst(player.x, player.y, "#80ed99", 5, 0.6);
+      return;
+    }
     if (isOwnerMode && ownerGodMode) {
       spawnBurst(player.x, player.y, "#ffd700", 6, 0.7);
       return;
@@ -23898,7 +24079,10 @@ body.touch-mode-active .owner-admin-bar {
       else if (nearbyInteractable.isTurret) text = `Press [E] to toggle Auto-Turret (${nearbyInteractable.activeOn ? "ON" : "OFF"})`;
       else if (nearbyInteractable.isTeslaCoil) text = `Press [E] to toggle Tesla Coil (${nearbyInteractable.activeOn ? "ON" : "OFF"})`;
       else if (nearbyInteractable.isFan) text = `Press [E] to toggle Giant Launch Fan (${nearbyInteractable.activeOn ? "ON" : "OFF"})`;
-      else if (nearbyInteractable.isBoombox) text = `Press [E] to toggle Disco Boombox (${nearbyInteractable.activeOn ? "PARTY ON 🪩" : "OFF"})`;
+      else if (nearbyInteractable.isBoombox)
+        text = nearbyInteractable.isChillBoombox
+          ? `Press [E] to toggle Chill Boombox (${nearbyInteractable.activeOn ? "CHILL ON 🎵" : "OFF"})`
+          : `Press [E] to toggle Disco Boombox (${nearbyInteractable.activeOn ? "PARTY ON 🪩" : "OFF"})`;
       else if (nearbyInteractable.isSpawnBlock) {
         const sd = Props.byId[nearbyInteractable.spawnerNpcId];
         text = `Press [E] to configure Spawn Block (${nearbyInteractable.spawnerActive ? `${nearbyInteractable.spawnerRate.toFixed(1)}/s • ${sd ? sd.name : "NPC"}` : "Paused"})`;
@@ -24241,6 +24425,12 @@ body.touch-mode-active .owner-admin-bar {
 
         const bFloor = b.floor !== undefined ? b.floor : currentFloor;
         if (b.owner === "npc") {
+          // Safe Zone energy shield vaporizes incoming NPC bullets!
+          if (isPointInDarkSafeRoom(b.x, b.y, 8)) {
+            spawnBurst(b.x, b.y, "#ffd166", 5, 0.55);
+            removed = true;
+            break;
+          }
           if (isOnSameFloor(currentFloor, bFloor)) {
             const pdx = b.x - player.x;
             const pdy = b.y - player.y;
@@ -25636,6 +25826,23 @@ body.touch-mode-active .owner-admin-bar {
     const targetNight = nightMode || isDarkMap ? 1 : 0;
     nightBlend = isDarkMap ? 1 : nightBlend + (targetNight - nightBlend) * Math.min(1, dt * 4.5);
 
+    // 🛋️ Hidden Chill Safe Room detection, welcome chime & gentle healing!
+    if (isDarkMap) {
+      const inSafeNow = isPointInDarkSafeRoom(player.x, player.y);
+      if (inSafeNow && !wasInDarkSafeRoom) {
+        audio.playCoin();
+        showToast("🛋️ CHILL SAFE ZONE! No NPCs can get you here — kick back & vibe!");
+        addFloatingText(player.x, player.y - 32, "🛋️ SAFE & CHILL!", "#ffd166");
+      }
+      wasInDarkSafeRoom = inSafeNow;
+      if (inSafeNow && player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + 14 * dt);
+        updatePlayerHpHud();
+      }
+    } else {
+      wasInDarkSafeRoom = false;
+    }
+
     // 🌋 Volcano Lava Hazard & 🎡 Carnival Spinning Carousel!
     if (currentPresetId === "volcano") {
       if (!player.drivingKart && player.z <= 0.1 && isLavaAt(player.x, player.y)) {
@@ -25884,26 +26091,40 @@ body.touch-mode-active .owner-admin-bar {
         }
       }
 
-      // 🪩 Disco Boombox: live procedural synth beat + rainbow rings + dancing NPCs!
+      // 🪩 Disco / 🛋️ Chill Boombox: live procedural beat + rings + dancing NPCs!
       if (p.isBoombox && p.activeOn) {
         p.contraptionTimer = (p.contraptionTimer || 0) - dt;
         if (p.contraptionTimer <= 0) {
-          p.contraptionTimer = 0.36;
+          const chillInside = Boolean(p.isChillBoombox && isPointInDarkSafeRoom(p.x, p.y));
+          p.contraptionTimer = chillInside ? 0.56 : 0.36;
           p.discoStep = (p.discoStep || 0) + 1;
-          const dColors = ["#f72585", "#4cc9f0", "#ffd166", "#80ed99", "#c77dff"];
-          const col = dColors[p.discoStep % dColors.length];
-          if (Math.hypot(player.x - p.x, player.y - p.y) < 760) {
-            audio.playDiscoBeat(p.discoStep);
-          }
-          shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 165, alpha: 0.72, color: col });
-          // Nearby passive NPCs & Bartenders spin and hop to the beat!
-          for (let j = 0; j < snapProps.length; j++) {
-            const npc = snapProps[j];
-            if (!npc.isNpc || npc.dead || npc.frozen || !isOnSameFloor(npc.floor, p.floor)) continue;
-            if ((npc.npcRole === "passive" || npc.npcRole === "bartender") && Math.hypot(npc.x - p.x, npc.y - p.y) < 280) {
-              npc.angVel = (p.discoStep % 2 === 0 ? 1 : -1) * 7.5;
-              if ((npc.z || 0) <= 0.05) npc.vz = 1.45;
-              if (p.discoStep % 3 === 0) addFloatingText(npc.x, npc.y - 26, p.discoStep % 2 === 0 ? "🎵" : "🕺", col);
+          if (chillInside) {
+            // Stay totally hidden & silent outside the room — play cozy lo-fi groove only when you're inside!
+            if (isPointInDarkSafeRoom(player.x, player.y)) {
+              const chillColors = ["#ffd166", "#ff9f1c", "#90e0ef", "#80ed99", "#c77dff"];
+              const col = chillColors[p.discoStep % chillColors.length];
+              audio.playChillBeat(p.discoStep);
+              shockwaves.push({ x: p.x, y: p.y, r: 12, maxR: 118, alpha: 0.45, color: col });
+              if (p.discoStep % 2 === 0) {
+                addFloatingText(p.x + (Math.random() - 0.5) * 18, p.y - 18, p.discoStep % 4 === 0 ? "🎵" : "✨", col);
+              }
+            }
+          } else {
+            const dColors = ["#f72585", "#4cc9f0", "#ffd166", "#80ed99", "#c77dff"];
+            const col = dColors[p.discoStep % dColors.length];
+            if (Math.hypot(player.x - p.x, player.y - p.y) < 760) {
+              audio.playDiscoBeat(p.discoStep);
+            }
+            shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 165, alpha: 0.72, color: col });
+            // Nearby passive NPCs & Bartenders spin and hop to the beat!
+            for (let j = 0; j < snapProps.length; j++) {
+              const npc = snapProps[j];
+              if (!npc.isNpc || npc.dead || npc.frozen || !isOnSameFloor(npc.floor, p.floor)) continue;
+              if ((npc.npcRole === "passive" || npc.npcRole === "bartender") && Math.hypot(npc.x - p.x, npc.y - p.y) < 280) {
+                npc.angVel = (p.discoStep % 2 === 0 ? 1 : -1) * 7.5;
+                if ((npc.z || 0) <= 0.05) npc.vz = 1.45;
+                if (p.discoStep % 3 === 0) addFloatingText(npc.x, npc.y - 26, p.discoStep % 2 === 0 ? "🎵" : "🕺", col);
+              }
             }
           }
         }
@@ -26578,12 +26799,17 @@ body.touch-mode-active .owner-admin-bar {
       npc.npcRole === "scp_173" ||
       npc.npcRole === "scp_049"
     ) {
-      let bestTarget = { kind: "player", entity: player };
-      let bestDist = isOnSameFloor(currentFloor, npc.floor) ? Math.hypot(player.x - npc.x, player.y - npc.y) : Infinity;
+      let bestTarget = null;
+      let bestDist = Infinity;
+      if (isOnSameFloor(currentFloor, npc.floor) && !isPointInDarkSafeRoom(player.x, player.y)) {
+        bestTarget = { kind: "player", entity: player };
+        bestDist = Math.hypot(player.x - npc.x, player.y - npc.y);
+      }
       if (mp && mp.currentServer && mp.remotePlayers.size > 0 && npc.npcRole !== "raptor_ally") {
         for (const rp of mp.remotePlayers.values()) {
           if (rp.mapId && rp.mapId !== currentPresetId) continue;
           if (!isOnSameFloor(rp.floor || 0, npc.floor)) continue;
+          if (isPointInDarkSafeRoom(rp.x, rp.y)) continue;
           const d = Math.hypot(rp.x - npc.x, rp.y - npc.y);
           if (d < bestDist) {
             bestDist = d;
@@ -26614,6 +26840,28 @@ body.touch-mode-active .owner-admin-bar {
     }
 
     if (npc === heldProp || npc.dead || npc.frozen || (npc.z > 0.35 && !(npc.npcRole === "scp_096" && npc.scpState === "chasing"))) return;
+
+    // 🛡️ Dark Maze Chill Safe Zone: physically repel EVERY NPC (including SCPs & Nextbots!) from entering!
+    if (currentPresetId === "dark_maze" && WORLD_PRESETS.dark_maze.safeRoom) {
+      const sr = WORLD_PRESETS.dark_maze.safeRoom;
+      const npcRad = npc.radius || npc.boundRadius || 20;
+      if (isPointInDarkSafeRoom(npc.x, npc.y, npcRad + 12)) {
+        npc.x = sr.doorX;
+        npc.y = sr.y + sr.h + npcRad + 18;
+        npc.vx *= 0.2;
+        npc.vy = Math.max(130, Math.abs(npc.vy) * 0.65);
+        if (npc.npcRole === "scp_096") {
+          npc.scpDiving = false;
+        }
+        npc.safeBounceCd = (npc.safeBounceCd || 0) - dt;
+        if (npc.safeBounceCd <= 0) {
+          npc.safeBounceCd = 0.65;
+          spawnBurst(sr.doorX, sr.y + sr.h + 4, "#80ed99", 8, 0.7);
+          addFloatingText(sr.doorX, sr.y + sr.h - 4, "🛡️ SAFE ZONE", "#80ed99");
+        }
+        return;
+      }
+    }
 
     // 🍹 SMOOTHIE BARTENDER AI (5s polite smoothie OR instant gunpoint holdup with hands up!)
     if (npc.npcRole === "bartender" && !npc.brainwashMode) {
@@ -31143,6 +31391,8 @@ body.touch-mode-active .owner-admin-bar {
       const toLY = (wy) => (wy - camTop) * zoom * lScale;
 
       // Pre-filter solid walls near the player for super-fast ray-vs-AABB flashlight occlusion
+      const darkSafeRoom = isDarkMazeMap ? WORLD_PRESETS.dark_maze.safeRoom : null;
+      const playerInSafeRoom = Boolean(darkSafeRoom && isPointInDarkSafeRoom(player.x, player.y));
       const fWorldRange = isDarkMazeMap ? 560 : 420;
       const fSpread = isDarkMazeMap ? 0.48 : 0.38;
       const wallReveal = isDarkMazeMap ? 14 : 8;
@@ -31158,6 +31408,15 @@ body.touch-mode-active .owner-admin-bar {
         ) {
           occluders.push(w);
         }
+      }
+      // Secret doorway light-curtain: blocks flashlight rays from peering into the Chill Safe Room from outside!
+      if (darkSafeRoom && !playerInSafeRoom) {
+        occluders.push({
+          x: darkSafeRoom.doorX,
+          y: darkSafeRoom.doorY + 12,
+          w: darkSafeRoom.doorW + 18,
+          h: 16,
+        });
       }
 
       // Compute razor-sharp wall-occluded Flashlight Cone visibility polygon
@@ -31265,11 +31524,22 @@ body.touch-mode-active .owner-admin-bar {
         punchCircle(wx, wy, rad, alpha);
       };
 
+      // 🛋️ When INSIDE the Hidden Chill Safe Room, warmly illuminate the entire sanctuary!
+      if (playerInSafeRoom && darkSafeRoom) {
+        const sx = toLX(darkSafeRoom.x - 14);
+        const sy = toLY(darkSafeRoom.y - 14);
+        const sw = (darkSafeRoom.w + 28) * zoom * lScale;
+        const sh = (darkSafeRoom.h + 24) * zoom * lScale;
+        lightCtx.fillStyle = "rgba(0, 0, 0, 1)";
+        Props.roundRect(lightCtx, sx, sy, sw, sh, 10 * zoom * lScale);
+        lightCtx.fill();
+      }
+
       for (let i = 0; i < props.length; i++) {
         const p = props[i];
         if (!isPropVisibleOnCurrentFloor(p)) continue;
         if (p.fireTimer > 0) punchDynamicLight(p.x, p.y, 135, 0.95);
-        else if (p.isBoombox && p.activeOn) punchDynamicLight(p.x, p.y, 200, 0.9);
+        else if (p.isBoombox && p.activeOn && (!p.isChillBoombox || playerInSafeRoom)) punchDynamicLight(p.x, p.y, 200, 0.9);
         else if (p.isTeslaCoil && p.activeOn) punchDynamicLight(p.x, p.y, 160, 0.88);
         else if (p.isTurret && p.activeOn) punchDynamicLight(p.x, p.y, 115, 0.78);
         else if (p.isKart) punchDynamicLight(p.x + Math.cos(p.angle) * 70, p.y + Math.sin(p.angle) * 70, 145, 0.85);
@@ -31282,7 +31552,19 @@ body.touch-mode-active .owner-admin-bar {
       for (let i = 0; i < lightningBolts.length; i++) punchDynamicLight(lightningBolts[i].x, lightningBolts[i].y, 260, 1);
       for (let i = 0; i < fireworks.length; i++) punchDynamicLight(fireworks[i].x, fireworks[i].y, 130, 0.92);
 
-      // Subtle atmospheric warm flashlight beam tint inside the exact wall-occluded cone!
+      // Keep the Hidden Chill Safe Room 100% pitch-black until the player physically enters!
+      if (darkSafeRoom && !playerInSafeRoom) {
+        lightCtx.globalCompositeOperation = "source-over";
+        lightCtx.fillStyle = "rgba(0, 0, 0, 1)";
+        lightCtx.fillRect(
+          toLX(darkSafeRoom.x - 10),
+          toLY(darkSafeRoom.y - 10),
+          (darkSafeRoom.w + 20) * zoom * lScale,
+          (darkSafeRoom.h + 18) * zoom * lScale
+        );
+      }
+
+      // Subtle atmospheric warm flashlight beam tint (and cozy lounge glow when inside Chill Safe Room!)
       ctx.save();
       ctx.scale(dpr, dpr);
       if (isDarkMazeMap && conePts.length >= 2) {
@@ -31300,6 +31582,24 @@ body.touch-mode-active .owner-admin-bar {
         }
         ctx.closePath();
         ctx.fill();
+      }
+      if (playerInSafeRoom && darkSafeRoom) {
+        const rx = (darkSafeRoom.x - camLeft) * zoom;
+        const ry = (darkSafeRoom.y - camTop) * zoom;
+        const rw = darkSafeRoom.w * zoom;
+        const rh = darkSafeRoom.h * zoom;
+        const pulse = 0.08 + Math.sin(timeSec * 2.4) * 0.03;
+        ctx.fillStyle = `rgba(255, 202, 130, ${pulse.toFixed(3)})`;
+        ctx.fillRect(rx, ry, rw, rh);
+        // Subtle protective safe-zone shimmer across the doorway threshold
+        const dx1 = (darkSafeRoom.doorX - darkSafeRoom.doorW * 0.5 - camLeft) * zoom;
+        const dy1 = (darkSafeRoom.y + darkSafeRoom.h - camTop) * zoom;
+        ctx.strokeStyle = `rgba(128, 237, 153, ${(0.55 + Math.sin(timeSec * 4) * 0.2).toFixed(3)})`;
+        ctx.lineWidth = Math.max(2, 3.5 * zoom);
+        ctx.beginPath();
+        ctx.moveTo(dx1, dy1);
+        ctx.lineTo(dx1 + darkSafeRoom.doorW * zoom, dy1);
+        ctx.stroke();
       }
       ctx.drawImage(lightCanvas, 0, 0, viewW, viewH);
       ctx.restore();
