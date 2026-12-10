@@ -4884,6 +4884,42 @@ body.touch-mode-active #hud-bottom {
       osc.start(now);
       osc.stop(now + 0.14);
     }
+
+    playBoomerangThrow(tier = "green") {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Classic rhythmic whup-whup-whup boomerang spin!
+      for (let i = 0; i < 3; i++) {
+        const t = now + i * 0.085;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(190 + i * 25, t);
+        osc.frequency.exponentialRampToValueAtTime(380 + i * 35, t + 0.04);
+        osc.frequency.exponentialRampToValueAtTime(160, t + 0.08);
+        gain.gain.setValueAtTime(0.16, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.082);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.085);
+      }
+      if (tier === "red") {
+        // Extra crisp perfect-timing chime on tiny Red sweet spot!
+        const chime = ctx.createOscillator();
+        const cGain = ctx.createGain();
+        chime.type = "sine";
+        chime.frequency.setValueAtTime(1046.5, now);
+        chime.frequency.exponentialRampToValueAtTime(1568, now + 0.14);
+        cGain.gain.setValueAtTime(0.18, now);
+        cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        chime.connect(cGain);
+        cGain.connect(ctx.destination);
+        chime.start(now);
+        chime.stop(now + 0.24);
+      }
+    }
   }
 
   global.MangoAudio = MangoAudio;
@@ -9361,6 +9397,26 @@ body.touch-mode-active #hud-bottom {
         drawFrisbeeShape(ctx, 1);
       },
     },
+    {
+      id: "boomerang",
+      name: "Mango Boomerang",
+      category: "weapons",
+      weightLabel: "Hold [R] Timing Meter • Red = Returns!",
+      shape: "box",
+      w: 44,
+      h: 36,
+      mass: 0.65,
+      restitution: 0.55,
+      friction: 0.9,
+      height: 0.18,
+      canStandOn: false,
+      isWeapon: true,
+      weaponId: "boomerang",
+      material: "wood",
+      draw(ctx) {
+        drawBoomerangShape(ctx, 1);
+      },
+    },
   ];
 
   function drawGravityGunShape(ctx, scale = 1, glowActive = false, pulse = 1) {
@@ -10716,6 +10772,46 @@ body.touch-mode-active #hud-bottom {
     ctx.restore();
   }
 
+  function drawBoomerangShape(ctx, scale = 1) {
+    ctx.save();
+    ctx.scale(scale, scale);
+    // Curved wooden & mango-painted V-shaped boomerang!
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Dark outline
+    ctx.strokeStyle = "#4a1e06";
+    ctx.lineWidth = 11.5;
+    ctx.beginPath();
+    ctx.moveTo(-16, -13);
+    ctx.quadraticCurveTo(10, -2, -14, 15);
+    ctx.stroke();
+
+    // Warm golden-wood body
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 7.6;
+    ctx.beginPath();
+    ctx.moveTo(-16, -13);
+    ctx.quadraticCurveTo(10, -2, -14, 15);
+    ctx.stroke();
+
+    // Bright red/yellow tribal tips & center stripe
+    ctx.strokeStyle = "#ef476f";
+    ctx.lineWidth = 6.6;
+    ctx.beginPath();
+    ctx.moveTo(-16, -13);
+    ctx.lineTo(-10, -9.5);
+    ctx.moveTo(-14, 15);
+    ctx.lineTo(-8.5, 11);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(0, 1, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Cached crisp GMod-style 2D "PNG Meme" Nextbot artwork (zero per-frame overhead!)
   const NEXTBOT_CACHE = {};
   function getNextbotPngCanvas(id, w, h) {
@@ -11293,6 +11389,8 @@ body.touch-mode-active #hud-bottom {
       drawThrowMangoShape(ctx, 0.92);
     } else if (itemId === "frisbee") {
       drawFrisbeeShape(ctx, 0.72);
+    } else if (itemId === "boomerang") {
+      drawBoomerangShape(ctx, 0.76);
     }
     ctx.restore();
   }
@@ -11459,6 +11557,7 @@ body.touch-mode-active #hud-bottom {
     drawCrowbarShape,
     drawThrowMangoShape,
     drawFrisbeeShape,
+    drawBoomerangShape,
     roundRect,
   };
 })(window);
@@ -13895,6 +13994,16 @@ body.touch-mode-active #hud-bottom {
       shake: 0.8,
       muzzleDist: 28,
     },
+    boomerang: {
+      id: "boomerang",
+      name: "Mango Boomerang",
+      melee: false,
+      projectile: "boomerang",
+      fireRate: 0.35,
+      auto: false,
+      shake: 1.0,
+      muzzleDist: 28,
+    },
   };
 
   // State
@@ -13995,6 +14104,8 @@ body.touch-mode-active #hud-bottom {
   const thrownBombs = [];
   const thrownMangos = [];
   const activeFrisbees = [];
+  const activeBoomerangs = [];
+  const boomerangCharge = { active: false, value: 0, dir: 1, viaMouse: false };
   let frisbeeRallyCount = 0;
   const blackHoles = [];
   const tornadoes = [];
@@ -16677,6 +16788,8 @@ body.touch-mode-active #hud-bottom {
     thrownBombs.length = 0;
     thrownMangos.length = 0;
     activeFrisbees.length = 0;
+    activeBoomerangs.length = 0;
+    boomerangCharge.active = false;
     frisbeeRallyCount = 0;
     blackHoles.length = 0;
     tornadoes.length = 0;
@@ -16844,6 +16957,8 @@ body.touch-mode-active #hud-bottom {
     thrownBombs.length = 0;
     thrownMangos.length = 0;
     activeFrisbees.length = 0;
+    activeBoomerangs.length = 0;
+    boomerangCharge.active = false;
     frisbeeRallyCount = 0;
     blackHoles.length = 0;
     pendingExplosions.length = 0;
@@ -17727,6 +17842,8 @@ body.touch-mode-active #hud-bottom {
     thrownBombs.length = 0;
     thrownMangos.length = 0;
     activeFrisbees.length = 0;
+    activeBoomerangs.length = 0;
+    boomerangCharge.active = false;
     frisbeeRallyCount = 0;
     blackHoles.length = 0;
     tornadoes.length = 0;
@@ -20567,6 +20684,163 @@ body.touch-mode-active #hud-bottom {
     }
   }
 
+  function equipBoomerangIntoHotbar() {
+    let idx = inventory.findIndex((item) => item.id === "boomerang");
+    if (idx === -1) {
+      if (inventory.length >= MAX_HOTBAR_SLOTS) {
+        inventory[inventory.length - 1] = { id: "boomerang", name: "Mango Boomerang" };
+        idx = inventory.length - 1;
+      } else {
+        inventory.push({ id: "boomerang", name: "Mango Boomerang" });
+        idx = inventory.length - 1;
+      }
+    }
+    activeSlot = idx;
+    renderHotbar();
+  }
+
+  function getBoomerangTier(val) {
+    if (val >= 0.9) return "red";
+    if (val >= 0.72) return "orange";
+    if (val >= 0.42) return "yellow";
+    return "green";
+  }
+
+  function startBoomerangCharge(viaMouse = false) {
+    if (isMenuOpen() || player.drivingKart || heldProp) return false;
+    const bIdx = inventory.findIndex((item) => item.id === "boomerang");
+    if (bIdx === -1) return false;
+    if (activeSlot !== bIdx) selectSlot(bIdx);
+    if (!boomerangCharge.active) {
+      boomerangCharge.active = true;
+      boomerangCharge.value = 0;
+      boomerangCharge.dir = 1;
+      boomerangCharge.viaMouse = viaMouse;
+    }
+    return true;
+  }
+
+  function releaseBoomerangThrow() {
+    if (!boomerangCharge.active) return false;
+    const val = boomerangCharge.value;
+    boomerangCharge.active = false;
+    const bIdx = inventory.findIndex((item) => item.id === "boomerang");
+    if (bIdx === -1) return false;
+
+    inventory.splice(bIdx, 1);
+    if (activeSlot >= inventory.length) activeSlot = Math.max(0, inventory.length - 1);
+    renderHotbar();
+
+    const tier = getBoomerangTier(val);
+    const ang = player.angle;
+    const muzzleX = player.x + Math.cos(ang) * 32;
+    const muzzleY = player.y + Math.sin(ang) * 32;
+    const curveSide = Math.random() < 0.5 ? 1 : -1;
+    const px = -Math.sin(ang);
+    const py = Math.cos(ang);
+
+    let retX = player.x;
+    let retY = player.y;
+    if (tier === "orange") {
+      // Move a bit (~125–155px sideways/diagonally) to catch it!
+      const offDist = 125 + Math.random() * 35;
+      const offAng = ang + curveSide * (1.25 + Math.random() * 0.65);
+      retX = Math.max(WALL_MARGIN + 40, Math.min(WORLD_W - WALL_MARGIN - 40, player.x + Math.cos(offAng) * offDist));
+      retY = Math.max(WALL_MARGIN + 40, Math.min(WORLD_H - WALL_MARGIN - 40, player.y + Math.sin(offAng) * offDist));
+    } else if (tier === "yellow") {
+      // Move A LOT (~300–390px away) to run it down and catch it!
+      const offDist = 300 + Math.random() * 90;
+      const offAng = ang + curveSide * (1.1 + Math.random() * 0.85);
+      retX = Math.max(WALL_MARGIN + 40, Math.min(WORLD_W - WALL_MARGIN - 40, player.x + Math.cos(offAng) * offDist));
+      retY = Math.max(WALL_MARGIN + 40, Math.min(WORLD_H - WALL_MARGIN - 40, player.y + Math.sin(offAng) * offDist));
+    }
+
+    const speed = tier === "green" ? 770 : 690;
+    const bObj = {
+      x: muzzleX,
+      y: muzzleY,
+      vx: Math.cos(ang) * speed,
+      vy: Math.sin(ang) * speed,
+      ang,
+      px: px * curveSide,
+      py: py * curveSide,
+      tier,
+      phase: "out",
+      elapsed: 0,
+      outDur: tier === "red" ? 0.54 : tier === "orange" ? 0.6 : 0.66,
+      retX,
+      retY,
+      spin: 0,
+      z: Math.max(0.65, player.z + 0.55),
+      floor: currentFloor,
+      hitIds: new Set(),
+      life: tier === "green" ? 5.2 : 4.2,
+      isRemote: false,
+    };
+    activeBoomerangs.push(bObj);
+    audio.playBoomerangThrow(tier);
+
+    const tierInfo = {
+      red: { txt: "🔴 PERFECT RETURN!! 🪃", col: "#ff4d6d" },
+      orange: { txt: "🟠 CLOSE RETURN! Move a bit!", col: "#ff9f1c" },
+      yellow: { txt: "🟡 WIDE CURVE! Move a lot!", col: "#ffd166" },
+      green: { txt: "🟢 FAR THROW! (No Return)", col: "#52b788" },
+    }[tier];
+    addFloatingText(player.x, player.y - 36, tierInfo.txt, tierInfo.col);
+    spawnBurst(muzzleX, muzzleY, tierInfo.col, 10, 0.9);
+
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({
+        type: "boomerang_throw",
+        x: Math.round(muzzleX),
+        y: Math.round(muzzleY),
+        ang: Number(ang.toFixed(3)),
+        tier,
+        curveSide,
+        retX: Math.round(retX),
+        retY: Math.round(retY),
+        floor: currentFloor,
+      });
+    }
+    return true;
+  }
+
+  function tryCatchReturningBoomerang() {
+    if (isMenuOpen() || player.drivingKart || heldProp) return false;
+    // Catch returning boomerang mid-air
+    for (let i = activeBoomerangs.length - 1; i >= 0; i--) {
+      const b = activeBoomerangs[i];
+      if (b.isRemote || !isOnSameFloor(b.floor, currentFloor)) continue;
+      if (b.phase === "return" && Math.hypot(b.x - player.x, b.y - player.y) <= 125) {
+        activeBoomerangs.splice(i, 1);
+        equipBoomerangIntoHotbar();
+        audio.playFrisbeeCatch();
+        spawnBurst(player.x, player.y, "#ffd166", 12, 0.95);
+        addFloatingText(player.x, player.y - 34, "🪃 CAUGHT!!", "#ffd166");
+        return true;
+      }
+    }
+    // Scoop up landed boomerang prop on ground
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (p.typeId !== "boomerang" || p.dead || p.exploded) continue;
+      if (!isOnSameFloor(p.floor, currentFloor)) continue;
+      if (Math.hypot(p.x - player.x, p.y - player.y) <= 118) {
+        props.splice(i, 1);
+        broadcastPropRemove(p);
+        if (hoveredProp === p) hoveredProp = null;
+        clearSupportReferences(p);
+        updatePropCount();
+        equipBoomerangIntoHotbar();
+        audio.playFrisbeeCatch();
+        spawnBurst(player.x, player.y, "#ff9f1c", 10, 0.85);
+        addFloatingText(player.x, player.y - 30, "🪃 PICKED UP!", "#ffd166");
+        return true;
+      }
+    }
+    return false;
+  }
+
   function equipFrisbeeIntoHotbar() {
     let idx = inventory.findIndex((item) => item.id === "frisbee");
     if (idx === -1) {
@@ -20767,6 +21041,11 @@ body.touch-mode-active #hud-bottom {
 
     if (spec.projectile === "frisbee") {
       throwHeldFrisbee();
+      return;
+    }
+
+    if (spec.projectile === "boomerang") {
+      startBoomerangCharge(true);
       return;
     }
 
@@ -22630,7 +22909,13 @@ body.touch-mode-active #hud-bottom {
     }
 
     if (code === "KeyR" && !e.repeat && !isMenuOpen() && !heldProp) {
+      const activeItem = getActiveItem();
+      if (activeItem && activeItem.id === "boomerang") {
+        if (startBoomerangCharge(false)) return;
+      }
+      if (tryCatchReturningBoomerang()) return;
       if (tryCatchOrThrowFrisbee()) return;
+      if (startBoomerangCharge(false)) return;
     }
 
     if (code === "KeyM" && !e.repeat) {
@@ -22667,11 +22952,15 @@ body.touch-mode-active #hud-bottom {
 
   window.addEventListener("keyup", (e) => {
     input.keys.delete(e.code);
+    if (e.code === "KeyR" && boomerangCharge.active && !boomerangCharge.viaMouse) {
+      releaseBoomerangThrow();
+    }
   });
 
   window.addEventListener("blur", () => {
     input.keys.clear();
     input.lmbDown = false;
+    boomerangCharge.active = false;
     if (heldProp) releaseHeldProp(false);
   });
 
@@ -22792,6 +23081,9 @@ body.touch-mode-active #hud-bottom {
   window.addEventListener("mouseup", (e) => {
     if (e.button === 0) {
       input.lmbDown = false;
+      if (boomerangCharge.active && boomerangCharge.viaMouse) {
+        releaseBoomerangThrow();
+      }
       if (heldProp) releaseHeldProp(true);
     }
   });
@@ -23159,6 +23451,9 @@ body.touch-mode-active #hud-bottom {
     } else if (active.id === "frisbee") {
       text = "🥏 Neon Frisbee — Press [R] (or Left Click) to THROW! Catch incoming frisbees with [R] to play catch! • G drop";
       cls = "ready-grab";
+    } else if (active.id === "boomerang") {
+      text = "🪃 Mango Boomerang — HOLD [R] (or LMB) for Timing Meter: 🔴 Red = Returns to you • 🟠 Move a bit • 🟡 Move a lot • 🟢 Far throw!";
+      cls = boomerangCharge.active ? "holding" : "ready-grab";
     }
 
     if (text !== lastStatusText) {
@@ -23676,6 +23971,177 @@ body.touch-mode-active #hud-bottom {
 
       if (hit) {
         thrownMangos.splice(i, 1);
+      }
+    }
+
+    // Oscillating Boomerang Hold-[R] Timing Meter!
+    if (boomerangCharge.active) {
+      const hasBoom = inventory.some((it) => it.id === "boomerang");
+      if (!hasBoom || isMenuOpen() || player.drivingKart || heldProp) {
+        boomerangCharge.active = false;
+      } else {
+        boomerangCharge.value += boomerangCharge.dir * dt * 1.65;
+        if (boomerangCharge.value >= 1) {
+          boomerangCharge.value = 1;
+          boomerangCharge.dir = -1;
+        } else if (boomerangCharge.value <= 0) {
+          boomerangCharge.value = 0;
+          boomerangCharge.dir = 1;
+        }
+      }
+    }
+
+    // Active Flying Mango Boomerangs (Red = Returns to you, Orange = Move a bit, Yellow = Move a lot, Green = Far glide!)
+    for (let i = activeBoomerangs.length - 1; i >= 0; i--) {
+      const b = activeBoomerangs[i];
+      b.elapsed += dt;
+      b.life -= dt;
+      b.spin += 25 * dt;
+
+      if (Math.random() < 0.55 && isOnSameFloor(b.floor, currentFloor)) {
+        const tc = b.tier === "red" ? "#ff4d6d" : b.tier === "orange" ? "#ff9f1c" : b.tier === "yellow" ? "#ffd166" : "#52b788";
+        pushParticle({
+          x: b.x,
+          y: b.y,
+          vx: (Math.random() - 0.5) * 25,
+          vy: (Math.random() - 0.5) * 25,
+          life: 0.2,
+          maxLife: 0.2,
+          size: 3.2,
+          color: tc,
+        });
+      }
+
+      if (b.tier === "green") {
+        // Green: sails far & straight like the Frisbee — does NOT come back!
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        const gDrag = Math.pow(0.988, dt * 60);
+        b.vx *= gDrag;
+        b.vy *= gDrag;
+        const spd = Math.hypot(b.vx, b.vy);
+        b.z = Math.max(0.06, Math.min(0.75, 0.08 + (spd / 760) * 0.65));
+
+        if (b.x < WALL_MARGIN + 18) { b.x = WALL_MARGIN + 18; b.vx = Math.abs(b.vx) * 0.65; }
+        else if (b.x > WORLD_W - WALL_MARGIN - 18) { b.x = WORLD_W - WALL_MARGIN - 18; b.vx = -Math.abs(b.vx) * 0.65; }
+        if (b.y < WALL_MARGIN + 18) { b.y = WALL_MARGIN + 18; b.vy = Math.abs(b.vy) * 0.65; }
+        else if (b.y > WORLD_H - WALL_MARGIN - 18) { b.y = WORLD_H - WALL_MARGIN - 18; b.vy = -Math.abs(b.vy) * 0.65; }
+
+        if (spd < 65 || b.life <= 0) {
+          activeBoomerangs.splice(i, 1);
+          if (!b.isRemote) {
+            const landed = createProp("boomerang", b.x, b.y, b.spin);
+            if (landed) {
+              landed.floor = b.floor || 0;
+              landed.spawnAnim = 1;
+              if (mp && mp.currentServer) {
+                landed.netId = `${mp.clientId}_${landed.uid}`;
+                mp.sendRoomEvent({ type: "spawn", netId: landed.netId, propId: "boomerang", x: landed.x, y: landed.y, angle: landed.angle, floor: landed.floor });
+              }
+            }
+          }
+          continue;
+        }
+      } else {
+        // Red / Orange / Yellow curved flight!
+        if (b.phase === "out") {
+          const curveForce = b.tier === "yellow" ? 420 : b.tier === "orange" ? 290 : 240;
+          b.vx += b.px * curveForce * dt;
+          b.vy += b.py * curveForce * dt;
+          b.vx *= Math.pow(0.985, dt * 60);
+          b.vy *= Math.pow(0.985, dt * 60);
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.z = 0.72;
+          if (b.elapsed >= b.outDur) {
+            b.phase = "return";
+            b.hitIds.clear();
+          }
+        } else {
+          // Returning leg!
+          const goalX = b.tier === "red" && !b.isRemote ? player.x : b.retX;
+          const goalY = b.tier === "red" && !b.isRemote ? player.y : b.retY;
+          const dx = goalX - b.x;
+          const dy = goalY - b.y;
+          const distGoal = Math.hypot(dx, dy) || 1;
+          const steer = b.tier === "red" ? 1850 : 1250;
+          b.vx += (dx / distGoal) * steer * dt;
+          b.vy += (dy / distGoal) * steer * dt;
+          const curSpd = Math.hypot(b.vx, b.vy);
+          const maxRetSpd = b.tier === "red" ? 720 : 620;
+          if (curSpd > maxRetSpd) {
+            b.vx = (b.vx / curSpd) * maxRetSpd;
+            b.vy = (b.vy / curSpd) * maxRetSpd;
+          }
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.z = Math.max(0.18, Math.min(0.72, distGoal / 280));
+
+          // Check player catching on return!
+          if (!b.isRemote && isOnSameFloor(b.floor, currentFloor)) {
+            const distP = Math.hypot(player.x - b.x, player.y - b.y);
+            if (distP <= (b.tier === "red" ? 42 : 52)) {
+              activeBoomerangs.splice(i, 1);
+              equipBoomerangIntoHotbar();
+              audio.playFrisbeeCatch();
+              spawnBurst(player.x, player.y, b.tier === "red" ? "#ff4d6d" : "#ffd166", 14, 1.0);
+              addFloatingText(player.x, player.y - 36, b.tier === "red" ? "🔴 PERFECT CATCH!! 🪃" : "🪃 NICE CATCH!!", "#ffd166");
+              continue;
+            }
+          }
+
+          // Reached return landing point (Orange/Yellow if player didn't move there in time!)
+          if (distGoal <= 26 || b.life <= 0) {
+            activeBoomerangs.splice(i, 1);
+            if (!b.isRemote) {
+              const landed = createProp("boomerang", b.x, b.y, b.spin);
+              if (landed) {
+                landed.floor = b.floor || 0;
+                landed.spawnAnim = 1;
+                if (mp && mp.currentServer) {
+                  landed.netId = `${mp.clientId}_${landed.uid}`;
+                  mp.sendRoomEvent({ type: "spawn", netId: landed.netId, propId: "boomerang", x: landed.x, y: landed.y, angle: landed.angle, floor: landed.floor });
+                }
+              }
+            }
+            continue;
+          }
+        }
+      }
+
+      // Whack NPCs, PvP players & destructible crates/piñatas along the flight path!
+      if (!b.isRemote) {
+        if (mp && mp.currentServer && mp.currentServer.pvp) {
+          for (const rp of mp.remotePlayers.values()) {
+            if (b.hitIds.has("rp_" + rp.id)) continue;
+            if (rp.mapId && rp.mapId !== currentPresetId) continue;
+            if (!isOnSameFloor(rp.floor || 0, b.floor)) continue;
+            if (Math.hypot(rp.x - b.x, rp.y - b.y) <= 32) {
+              b.hitIds.add("rp_" + rp.id);
+              const sp = Math.hypot(b.vx, b.vy) || 1;
+              damageRemotePlayer(rp, 24, (b.vx / sp) * 380, (b.vy / sp) * 380, "Mango Boomerang");
+            }
+          }
+        }
+        for (let j = props.length - 1; j >= 0; j--) {
+          const p = props[j];
+          if (p.isWeapon || p.dead || p.exploded || b.hitIds.has(p.uid)) continue;
+          if (!isOnSameFloor(p.floor, b.floor)) continue;
+          if (Physics.pointInProp(b.x, b.y, p, 8)) {
+            b.hitIds.add(p.uid);
+            const sp = Math.hypot(b.vx, b.vy) || 1;
+            if (p.isNpc) {
+              damageNpc(p, 32, (b.vx / sp) * 440, (b.vy / sp) * 440, "🪃 WHACK!");
+            } else if (p.destructible) {
+              damageDestructible(p, 26);
+            } else if (!p.frozen) {
+              p.vx += ((b.vx / sp) * 360) / Math.pow(p.mass, 0.4);
+              p.vy += ((b.vy / sp) * 360) / Math.pow(p.mass, 0.4);
+              audio.playImpact(220, p.material || "wood");
+            }
+            spawnBurst(b.x, b.y, "#ffd166", 7, 0.8);
+          }
+        }
       }
     }
 
@@ -28523,6 +28989,11 @@ body.touch-mode-active #hud-bottom {
         ctx.translate(player.radius + 8 + recoilShift, 7);
         Props.drawFrisbeeShape(ctx, 0.88);
         drawOrangeHand(-6, 7, 5.2);
+      } else if (active.id === "boomerang") {
+        ctx.translate(player.radius + 8 + recoilShift, 6);
+        if (boomerangCharge.active) ctx.rotate(-0.45 - boomerangCharge.value * 0.55);
+        Props.drawBoomerangShape(ctx, 0.92);
+        drawOrangeHand(-6, 6, 5.2);
       }
       ctx.restore();
     }
@@ -29369,6 +29840,79 @@ body.touch-mode-active #hud-bottom {
       if (canCatchNow && !isMenuOpen()) {
         drawTag(f.x, f.y - f.z * 14 - 30, "Press [R] to CATCH! 🥏", "#ffffff", "rgba(0, 180, 216, 0.95)");
       }
+    }
+
+    // Flying Mango Boomerangs + Return Landing Rings!
+    for (let i = 0; i < activeBoomerangs.length; i++) {
+      const b = activeBoomerangs[i];
+      if (!isOnSameFloor(b.floor, currentFloor)) continue;
+      // Show helpful catch landing ring for Orange (move a bit) & Yellow (move a lot) returns!
+      if (!b.isRemote && (b.tier === "orange" || b.tier === "yellow") && b.phase === "return") {
+        ctx.save();
+        ctx.strokeStyle = b.tier === "orange" ? "rgba(255, 159, 28, 0.85)" : "rgba(255, 209, 102, 0.85)";
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(b.retX, b.retY, 34, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        drawTag(b.retX, b.retY - 42, b.tier === "orange" ? "🟠 CATCH HERE!" : "🟡 RUN HERE!", "#111827", b.tier === "orange" ? "rgba(255, 159, 28, 0.94)" : "rgba(255, 209, 102, 0.94)");
+      }
+      const sc = 1 + (b.z || 0) * 0.3;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
+      ctx.beginPath();
+      ctx.arc(b.x + 4 + b.z * 14, b.y + 6 + b.z * 18, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(b.x, b.y - b.z * 14);
+      ctx.scale(sc, sc);
+      ctx.rotate(b.spin);
+      Props.drawBoomerangShape(ctx, 1.02);
+      ctx.restore();
+    }
+
+    // Oscillating Vertical Hold-[R] Boomerang Timing Meter (tiny Red → Orange → Yellow → Green!)
+    if (boomerangCharge.active && !isMenuOpen()) {
+      const mx = player.x + 36;
+      const my = player.y - 46;
+      const mw = 16;
+      const mh = 92;
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 20, 28, 0.92)";
+      Props.roundRect(ctx, mx - 3, my - 3, mw + 6, mh + 6, 7);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Colored zones top-to-bottom: tiny Red (10%) → Orange (18%) → Yellow (30%) → Green (42%)
+      const redH = mh * 0.1;
+      const orgH = mh * 0.18;
+      const yelH = mh * 0.3;
+      const grnH = mh - redH - orgH - yelH;
+
+      ctx.fillStyle = "#ef233c";
+      ctx.fillRect(mx, my, mw, redH);
+      ctx.fillStyle = "#ff7b00";
+      ctx.fillRect(mx, my + redH, mw, orgH);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(mx, my + redH + orgH, mw, yelH);
+      ctx.fillStyle = "#52b788";
+      ctx.fillRect(mx, my + redH + orgH + yelH, mw, grnH);
+
+      // Moving white indicator needle (0 = bottom Green, 1 = top Red!)
+      const ny = my + (1 - boomerangCharge.value) * mh;
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 2;
+      ctx.fillRect(mx - 5, ny - 3, mw + 10, 6);
+      ctx.strokeRect(mx - 5, ny - 3, mw + 10, 6);
+      ctx.restore();
+
+      const curTier = getBoomerangTier(boomerangCharge.value);
+      const tLbl = curTier === "red" ? "🔴 RETURN!" : curTier === "orange" ? "🟠 CLOSE" : curTier === "yellow" ? "🟡 WIDE" : "🟢 FAR";
+      const tBg = curTier === "red" ? "rgba(239, 35, 60, 0.94)" : curTier === "orange" ? "rgba(255, 123, 0, 0.92)" : curTier === "yellow" ? "rgba(234, 179, 8, 0.92)" : "rgba(45, 106, 79, 0.92)";
+      drawTag(mx + mw / 2, my - 15, tLbl, "#ffffff", tBg);
     }
 
     if (floatingTexts.length > 0) {
@@ -30890,6 +31434,8 @@ body.touch-mode-active #hud-bottom {
       Props.drawThrowMangoShape(ctx, 0.9);
     } else if (weaponId === "frisbee") {
       Props.drawFrisbeeShape(ctx, 0.85);
+    } else if (weaponId === "boomerang") {
+      Props.drawBoomerangShape(ctx, 0.88);
     } else {
       Props.drawGravityGunShape(ctx, 0.85, false, 1);
     }
@@ -31430,6 +31976,33 @@ body.touch-mode-active #hud-bottom {
           const cy = Number(evt.y) || 0;
           spawnBurst(cx, cy, "#4cc9f0", 12, 0.9);
           addFloatingText(cx, cy - 34, `🥏 ${evt.catcherName || "Friend"} CAUGHT IT! (×${evt.rally || 1})`, "#ffd166");
+        } else if (evt.type === "boomerang_throw") {
+          const ang = Number(evt.ang) || 0;
+          const tier = evt.tier || "green";
+          const cs = Number(evt.curveSide) || 1;
+          const speed = tier === "green" ? 770 : 690;
+          activeBoomerangs.push({
+            x: Number(evt.x) || 0,
+            y: Number(evt.y) || 0,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed,
+            ang,
+            px: -Math.sin(ang) * cs,
+            py: Math.cos(ang) * cs,
+            tier,
+            phase: "out",
+            elapsed: 0,
+            outDur: tier === "red" ? 0.54 : tier === "orange" ? 0.6 : 0.66,
+            retX: Number(evt.retX) || Number(evt.x) || 0,
+            retY: Number(evt.retY) || Number(evt.y) || 0,
+            spin: 0,
+            z: 0.65,
+            floor: evt.floor || 0,
+            hitIds: new Set(),
+            life: tier === "green" ? 5.2 : 4.2,
+            isRemote: true,
+          });
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) audio.playBoomerangThrow(tier);
         } else if (evt.type === "beam") {
           if (isOnSameFloor(evt.floor || 0, currentFloor)) {
             toolBeams.push({
@@ -31732,6 +32305,9 @@ body.touch-mode-active #hud-bottom {
     },
     () => {
       input.lmbDown = false;
+      if (boomerangCharge.active && boomerangCharge.viaMouse) {
+        releaseBoomerangThrow();
+      }
       if (heldProp) releaseHeldProp(true);
     }
   );
@@ -31801,12 +32377,22 @@ body.touch-mode-active #hud-bottom {
     });
   }
   if (tcFrisbeeBtn) {
-    tcFrisbeeBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      audio.ensureContext();
-      tryCatchOrThrowFrisbee();
-    });
+    bindTouchHoldBtn(
+      tcFrisbeeBtn,
+      () => {
+        const activeItem = getActiveItem();
+        if (activeItem && activeItem.id === "boomerang") {
+          startBoomerangCharge(false);
+        } else if (!tryCatchReturningBoomerang() && !tryCatchOrThrowFrisbee()) {
+          startBoomerangCharge(false);
+        }
+      },
+      () => {
+        if (boomerangCharge.active && !boomerangCharge.viaMouse) {
+          releaseBoomerangThrow();
+        }
+      }
+    );
   }
   if (tcUndoBtn) {
     tcUndoBtn.addEventListener("pointerdown", (e) => {
