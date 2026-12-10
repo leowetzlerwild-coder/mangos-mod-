@@ -2735,7 +2735,7 @@ body.touch-mode-active .owner-admin-bar {
 
         <div class="title-update-banner">
           <span class="update-pill-tag">LATEST UPDATE</span>
-          <span id="title-update-name" class="update-pill-name">The PvP &amp; iPad Auto-Aim Update</span>
+          <span id="title-update-name" class="update-pill-name">The Dark Maze Update</span>
         </div>
 
         <div class="title-stats-bar">
@@ -3143,6 +3143,7 @@ body.touch-mode-active .owner-admin-bar {
   </div>
 
 <script>
+// === audio.js ===
 // Procedural Web Audio sound effects for Mango's Mod (zero external assets)
 
 (function (global) {
@@ -5156,7 +5157,8 @@ body.touch-mode-active .owner-admin-bar {
   global.MangoAudio = MangoAudio;
 })(window);
 
-;
+
+// === props.js ===
 // Bird's-eye-view prop definitions and Canvas renderers for Mango's Mod
 
 (function (global) {
@@ -11793,7 +11795,8 @@ body.touch-mode-active .owner-admin-bar {
   };
 })(window);
 
-;
+
+// === physics.js ===
 // Clean 2D top-down rigid-body physics (Circle & OBB SAT collisions) for Mango's Mod
 
 (function (global) {
@@ -12276,7 +12279,8 @@ body.touch-mode-active .owner-admin-bar {
   };
 })(window);
 
-;
+
+// === multiplayer.js ===
 // Zero-dependency Online Multiplayer Client for Mango's Mod
 // Uses native MQTT 3.1.1 over Secure WebSockets (works on GitHub Pages / Netlify with ZERO backend!)
 // Plus automatic BroadcastChannel mirror so 2 tabs on the same device connect even offline!
@@ -12950,7 +12954,8 @@ body.touch-mode-active .owner-admin-bar {
   global._MangoMqttTest = { buildConnectPacket, buildSubscribePacket, buildPublishPacket, parseMqttBuffer };
 })(window);
 
-;
+
+// === game.js ===
 // Main game loop: Mango's Mod — Gravity Gun, Tool Gun (Hold F), Hold-Q Spawn & Worlds/3 Saves, 3D Stacking, NPCs, Weapons, Explosive Barrels
 
 (function () {
@@ -13193,7 +13198,7 @@ body.touch-mode-active .owner-admin-bar {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(gameSettings));
     } catch (_) {}
   }
-  const LATEST_UPDATE_NAME = "The PvP & iPad Auto-Aim Update";
+  const LATEST_UPDATE_NAME = "The Dark Maze Update";
   let lastStatusText = "";
   let lastStatusClass = "";
   let lastItemCtrlKey = "";
@@ -13490,6 +13495,91 @@ body.touch-mode-active .owner-admin-bar {
         }
         if (r < rows - 1 && bottomWall[r][c]) {
           walls.push({ x: ox + c * cell + cell / 2, y: oy + (r + 1) * cell, w: span, h: thick, isBrickWall: true, unbreakable: true });
+        }
+      }
+    }
+    return walls;
+  }
+
+  // Deterministic 11x8 Pitch-Black Dark Maze Wall Generator (extra-thick 54px unbreakable obsidian walls!)
+  function buildDarkMazeWalls() {
+    const cols = 11;
+    const rows = 8;
+    const cell = 200;
+    const ox = 100;
+    const oy = 100;
+    let seed = 883173;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const rightWall = Array.from({ length: rows }, () => Array(cols).fill(true));
+    const bottomWall = Array.from({ length: rows }, () => Array(cols).fill(true));
+    const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+
+    const stack = [[0, rows - 1]];
+    visited[rows - 1][0] = true;
+    while (stack.length > 0) {
+      const [cx, cy] = stack[stack.length - 1];
+      const dirs = [
+        [1, 0, "R"],
+        [-1, 0, "L"],
+        [0, 1, "D"],
+        [0, -1, "U"],
+      ];
+      for (let i = dirs.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = dirs[i];
+        dirs[i] = dirs[j];
+        dirs[j] = tmp;
+      }
+      let carved = false;
+      for (let i = 0; i < dirs.length; i++) {
+        const [dx, dy, d] = dirs[i];
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || visited[ny][nx]) continue;
+        visited[ny][nx] = true;
+        if (d === "R") rightWall[cy][cx] = false;
+        else if (d === "L") rightWall[cy][nx] = false;
+        else if (d === "D") bottomWall[cy][cx] = false;
+        else if (d === "U") bottomWall[ny][cx] = false;
+        stack.push([nx, ny]);
+        carved = true;
+        break;
+      }
+      if (!carved) stack.pop();
+    }
+
+    // Open two starter corridors out of SW start cell + sparse loops so chases stay spooky & fair
+    rightWall[rows - 1][0] = false;
+    bottomWall[rows - 2][0] = false;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (c < cols - 1 && rightWall[r][c] && rand() < 0.1) rightWall[r][c] = false;
+        if (r < rows - 1 && bottomWall[r][c] && rand() < 0.1) bottomWall[r][c] = false;
+      }
+    }
+
+    const walls = [];
+    const thick = 54;
+    const span = cell + thick;
+    for (let c = 0; c < cols; c++) {
+      walls.push({ x: ox + c * cell + cell / 2, y: oy, w: span, h: thick, isDarkWall: true, unbreakable: true });
+      walls.push({ x: ox + c * cell + cell / 2, y: oy + rows * cell, w: span, h: thick, isDarkWall: true, unbreakable: true });
+    }
+    for (let r = 0; r < rows; r++) {
+      walls.push({ x: ox, y: oy + r * cell + cell / 2, w: thick, h: span, isDarkWall: true, unbreakable: true });
+      walls.push({ x: ox + cols * cell, y: oy + r * cell + cell / 2, w: thick, h: span, isDarkWall: true, unbreakable: true });
+    }
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (c < cols - 1 && rightWall[r][c]) {
+          walls.push({ x: ox + (c + 1) * cell, y: oy + r * cell + cell / 2, w: thick, h: span, isDarkWall: true, unbreakable: true });
+        }
+        if (r < rows - 1 && bottomWall[r][c]) {
+          walls.push({ x: ox + c * cell + cell / 2, y: oy + (r + 1) * cell, w: span, h: thick, isDarkWall: true, unbreakable: true });
         }
       }
     }
@@ -13861,6 +13951,17 @@ body.touch-mode-active .owner-admin-bar {
       mazeMeta: { cols: 11, rows: 8, cell: 200, ox: 100, oy: 100 },
       tower: { x: 186, y: 1598, size: 112, ladderX: 256, ladderY: 1598, exitX: 312, exitY: 1598 },
       walls: buildBrickMazeWalls(),
+    },
+    dark_maze: {
+      id: "dark_maze",
+      name: "🔦 The Dark Maze",
+      desc: "Massive pitch-black labyrinth with extra-thick walls — you can ONLY see with your wall-blocked flashlight!",
+      gravityScale: 1.0,
+      iceMode: false,
+      playerDrag: 8.5,
+      isDarkMaze: true,
+      mazeMeta: { cols: 11, rows: 8, cell: 200, ox: 100, oy: 100 },
+      walls: buildDarkMazeWalls(),
     },
   };
 
@@ -14546,15 +14647,16 @@ body.touch-mode-active .owner-admin-bar {
     return true;
   }
 
-  // 🧠 Fast 11x8 Grid BFS Pathfinding for the Big Brick Maze (dynamically adapts if SCP-096 breaks walls!)
+  // 🧠 Fast 11x8 Grid BFS Pathfinding for Maze Maps (Big Brick Maze & The Dark Maze!)
   function getMazeNextWaypoint(fromX, fromY, toX, toY) {
-    if (currentPresetId !== "brick_maze" || !WORLD_PRESETS.brick_maze.mazeMeta) {
+    const preset = getCurrentPreset();
+    if (!preset || !preset.mazeMeta) {
       return { x: toX, y: toY };
     }
     if (hasLineOfSight(fromX, fromY, toX, toY, 0, false)) {
       return { x: toX, y: toY };
     }
-    const m = WORLD_PRESETS.brick_maze.mazeMeta;
+    const m = preset.mazeMeta;
     const clampC = (x) => Math.max(0, Math.min(m.cols - 1, Math.floor((x - m.ox) / m.cell)));
     const clampR = (y) => Math.max(0, Math.min(m.rows - 1, Math.floor((y - m.oy) / m.cell)));
     const sc = clampC(fromX);
@@ -14622,7 +14724,8 @@ body.touch-mode-active .owner-admin-bar {
   }
 
   function getCachedMazeMoveDir(npc, toX, toY, dt) {
-    if (currentPresetId !== "brick_maze") {
+    const preset = getCurrentPreset();
+    if (!preset || !preset.mazeMeta) {
       const dx = toX - npc.x;
       const dy = toY - npc.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -14640,6 +14743,77 @@ body.touch-mode-active .owner-admin-bar {
     const d = Math.hypot(dx, dy) || 1;
     const usingPath = Math.hypot(npc.pathWpX - toX, npc.pathWpY - toY) > 10;
     return { dx, dy, dist: d, nx: dx / d, ny: dy / d, usingPath };
+  }
+
+  // 🔦 Fast Analytical Ray-vs-AABB Occlusion for Real Wall-Blocked Flashlight Shadows!
+  function castLightRay(ox, oy, dx, dy, maxDist, walls) {
+    let bestT = maxDist;
+    const invDx = Math.abs(dx) > 1e-8 ? 1 / dx : (dx >= 0 ? 1e12 : -1e12);
+    const invDy = Math.abs(dy) > 1e-8 ? 1 / dy : (dy >= 0 ? 1e12 : -1e12);
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      const hw = w.w * 0.5;
+      const hh = w.h * 0.5;
+      const tx1 = (w.x - hw - ox) * invDx;
+      const tx2 = (w.x + hw - ox) * invDx;
+      let tmin = tx1 < tx2 ? tx1 : tx2;
+      let tmax = tx1 < tx2 ? tx2 : tx1;
+      const ty1 = (w.y - hh - oy) * invDy;
+      const ty2 = (w.y + hh - oy) * invDy;
+      const tymin = ty1 < ty2 ? ty1 : ty2;
+      const tymax = ty1 < ty2 ? ty2 : ty1;
+      if (tymin > tmin) tmin = tymin;
+      if (tymax < tmax) tmax = tymax;
+      if (tmax >= 0 && tmin <= tmax) {
+        const hitT = tmin >= 0 ? tmin : 0;
+        if (hitT < bestT) bestT = hitT;
+      }
+    }
+    return bestT;
+  }
+
+  // Build razor-sharp wall-occluded visibility polygon (uniform cone rays + wall corner rays!)
+  function buildLightVisibilityPoly(ox, oy, aimAngle, halfSpread, maxDist, occluders, wallReveal, uniformSteps) {
+    const isFull360 = halfSpread >= Math.PI - 1e-4;
+    const relAngles = [];
+    const steps = uniformSteps || (isFull360 ? 48 : 64);
+    for (let i = 0; i <= steps; i++) {
+      if (isFull360 && i === steps) break;
+      relAngles.push(-halfSpread + (i / steps) * halfSpread * 2);
+    }
+    const eps = 0.0007;
+    const maxDistSq = (maxDist + 80) * (maxDist + 80);
+    for (let i = 0; i < occluders.length; i++) {
+      const w = occluders[i];
+      const hw = w.w * 0.5;
+      const hh = w.h * 0.5;
+      const cxs = [w.x - hw, w.x + hw];
+      const cys = [w.y - hh, w.y + hh];
+      for (let a = 0; a < 2; a++) {
+        for (let b = 0; b < 2; b++) {
+          const cx = cxs[a];
+          const cy = cys[b];
+          const ddx = cx - ox;
+          const ddy = cy - oy;
+          if (ddx * ddx + ddy * ddy > maxDistSq) continue;
+          const rel = angleDiff(Math.atan2(ddy, ddx), aimAngle);
+          if (isFull360 || (rel > -halfSpread + eps && rel < halfSpread - eps)) {
+            relAngles.push(rel - eps, rel, rel + eps);
+          }
+        }
+      }
+    }
+    relAngles.sort((a, b) => a - b);
+    const pts = [];
+    for (let i = 0; i < relAngles.length; i++) {
+      const ang = aimAngle + relAngles[i];
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      const rawT = castLightRay(ox, oy, dx, dy, maxDist, occluders);
+      const t = rawT < maxDist ? Math.min(maxDist, rawT + wallReveal) : maxDist;
+      pts.push({ x: ox + dx * t, y: oy + dy * t });
+    }
+    return pts;
   }
 
   // Fast BFS around unbreakable walls (so SCP-096 navigates around Cell 173's unbreakable walls while still smashing breakable ones!)
@@ -16436,6 +16610,52 @@ body.touch-mode-active .owner-admin-bar {
       wctx.fillText("🏆 MAZE GOAL", 2200, 150);
       wctx.fillStyle = "#caf0f8";
       wctx.fillText("🪜 LADDER [E]", 325, 1555);
+    } else if (preset.id === "dark_maze") {
+      // 🔦 THE DARK MAZE — Deep Stone Dungeon Floor (only visible inside your wall-blocked flashlight!)
+      wctx.fillStyle = "#0e1117";
+      wctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      wctx.fillStyle = "#262c38";
+      wctx.fillRect(100, 100, 2200, 1600);
+      // Weathered stone floor flagstones
+      wctx.strokeStyle = "rgba(8, 11, 18, 0.55)";
+      wctx.lineWidth = 2;
+      for (let x = 100; x <= 2300; x += 50) {
+        wctx.beginPath();
+        wctx.moveTo(x, 100);
+        wctx.lineTo(x, 1700);
+        wctx.stroke();
+      }
+      for (let y = 100; y <= 1700; y += 50) {
+        wctx.beginPath();
+        wctx.moveTo(100, y);
+        wctx.lineTo(2300, y);
+        wctx.stroke();
+      }
+      // Subtle floor stone variations so corridors feel alive under the flashlight beam
+      for (let r = 0; r < 32; r++) {
+        for (let c = 0; c < 44; c++) {
+          if ((r * 13 + c * 7) % 5 === 0) {
+            wctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+            wctx.fillRect(100 + c * 50 + 2, 100 + r * 50 + 2, 46, 46);
+          } else if ((r * 11 + c * 17) % 7 === 0) {
+            wctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+            wctx.fillRect(100 + c * 50 + 2, 100 + r * 50 + 2, 46, 46);
+          }
+        }
+      }
+      // SW Start Zone & Far NE Treasure Goal floor emblems
+      wctx.fillStyle = "rgba(255, 209, 102, 0.12)";
+      wctx.fillRect(128, 1528, 144, 144);
+      wctx.fillStyle = "rgba(72, 202, 228, 0.16)";
+      wctx.fillRect(2128, 128, 144, 144);
+      wctx.font = "900 15px -apple-system, BlinkMacSystemFont, sans-serif";
+      wctx.textAlign = "center";
+      wctx.textBaseline = "middle";
+      wctx.fillStyle = "#ffd166";
+      wctx.fillText("🔦 START", 200, 1555);
+      wctx.fillStyle = "#80ed99";
+      wctx.fillText("🏆 DARK EXIT", 2200, 155);
     } else {
       // Classic Flatgrass Yard
       wctx.fillStyle = "#5f7d55";
@@ -17686,6 +17906,50 @@ body.touch-mode-active .owner-admin-bar {
       });
       input.spawnMenuOpen = false;
       syncMenuVisibility();
+    } else if (presetId === "dark_maze") {
+      if (heldProp) releaseHeldProp(false);
+      player.drivingKart = null;
+      player.onWatchtower = false;
+      camera.zoom = 1.0;
+      player.x = 200;
+      player.y = 1600;
+      player.vx = 0;
+      player.vy = 0;
+      player.z = 0;
+      player.vz = 0;
+      player.inWater = false;
+      player.angle = 0;
+      camera.x = player.x;
+      camera.y = player.y;
+      nightBlend = 1;
+
+      props.length = 0;
+      deadNpcs.length = 0;
+      scorchMarks.length = 0;
+      [
+        // Starter survival gear in the SW start room
+        ["crowbar", 242, 1575, 0],
+        ["matchbox", 242, 1628, 0],
+        ["assault_rifle", 164, 1632, 0],
+        // Far NE Corner Treasure Goal!
+        ["supply_crate", 2200, 210, 0],
+        ["food_golden_mango", 2158, 240, 0],
+        ["food_golden_mango", 2242, 240, 0],
+        // Lurking maze NPCs & props waiting in the dark!
+        ["npc_bat", 800, 1200, 0],
+        ["npc_rifle", 1400, 1000, Math.PI],
+        ["npc_bat", 1800, 600, Math.PI],
+        ["npc_guard", 1200, 400, 0],
+        ["crate", 600, 1400, 0.1],
+        ["barrel", 1000, 800, 0],
+        ["barrel", 1600, 1200, 0],
+        ["crate", 1800, 1000, -0.15],
+      ].forEach(([id, x, y, ang]) => {
+        const p = createProp(id, x, y, ang);
+        if (p) p.spawnAnim = 1;
+      });
+      input.spawnMenuOpen = false;
+      syncMenuVisibility();
     } else {
       player.x = WORLD_W / 2;
       player.y = WORLD_H / 2 + 55;
@@ -17730,7 +17994,9 @@ body.touch-mode-active .owner-admin-bar {
                         ? "☢️ SCP Containment Facility! Don't look at SCP-096's face — and NEVER look away from uncontained SCP-173!"
                         : presetId === "brick_maze"
                           ? "🧱 Big Brick Maze! Climb the SW Corner Watchtower Ladder [E] to zoom out & see the whole maze!"
-                          : `Switched world to ${WORLD_PRESETS[presetId].name}`
+                          : presetId === "dark_maze"
+                            ? "🔦 The Dark Maze! Pitch black — aim your flashlight to see, and watch out: thick walls block ALL light!"
+                            : `Switched world to ${WORLD_PRESETS[presetId].name}`
     );
   }
 
@@ -25365,9 +25631,10 @@ body.touch-mode-active .owner-admin-bar {
       }
     }
 
-      // Smooth Night Mode blend transition
-    const targetNight = nightMode ? 1 : 0;
-    nightBlend += (targetNight - nightBlend) * Math.min(1, dt * 4.5);
+      // Smooth Night Mode blend transition (instant full pitch-black on The Dark Maze!)
+    const isDarkMap = Boolean(getCurrentPreset().isDarkMaze);
+    const targetNight = nightMode || isDarkMap ? 1 : 0;
+    nightBlend = isDarkMap ? 1 : nightBlend + (targetNight - nightBlend) * Math.min(1, dt * 4.5);
 
     // 🌋 Volcano Lava Hazard & 🎡 Carnival Spinning Carousel!
     if (currentPresetId === "volcano") {
@@ -26790,7 +27057,7 @@ body.touch-mode-active .owner-admin-bar {
         const rageAccel = 2100 + npc.scpChaseElapsed * 95;
         const diveSpd = Math.min(1450, 700 + npc.scpChaseElapsed * 28);
         const nav096 =
-          currentPresetId === "brick_maze"
+          getCurrentPreset().mazeMeta
             ? getCachedMazeMoveDir(npc, tgt.x, tgt.y, dt)
             : getUnbreakableBypassDir(npc, tgt.x, tgt.y, dt);
         const nx = nav096.nx;
@@ -26974,7 +27241,7 @@ body.touch-mode-active .owner-admin-bar {
         const targetAng = nav049.usingPath ? Math.atan2(nav049.dy, nav049.dx) : angleToTarget;
         npc.angle += angleDiff(targetAng, npc.angle) * Math.min(1, dt * 6);
         npc.angVel *= 0.8;
-        if (currentPresetId === "brick_maze" || hasLineOfSight(npc.x, npc.y, tgt.x, tgt.y, npc.floor || 0, false) || distT < 260) {
+        if (getCurrentPreset().mazeMeta || hasLineOfSight(npc.x, npc.y, tgt.x, tgt.y, npc.floor || 0, false) || distT < 260) {
           npc.vx += nav049.nx * 560 * dt;
           npc.vy += nav049.ny * 560 * dt;
           const sp = Math.hypot(npc.vx, npc.vy);
@@ -28285,7 +28552,50 @@ body.touch-mode-active .owner-admin-bar {
         continue;
       }
 
-      if (!w.isScpWall && !w.isBrickWall) continue;
+      if (!w.isScpWall && !w.isBrickWall && !w.isDarkWall) continue;
+
+      if (w.isDarkWall) {
+        // Extra-thick 54px Dark Obsidian Stone Maze Walls (block all flashlight beams!)
+        const left = w.x - w.w / 2;
+        const top = w.y - w.h / 2;
+        ctx.fillStyle = "#161b24";
+        ctx.fillRect(left, top, w.w, w.h);
+        // Inner dark slate bevel
+        ctx.fillStyle = "#242c3b";
+        ctx.fillRect(left + 5, top + 5, Math.max(4, w.w - 10), Math.max(4, w.h - 10));
+        // Heavy carved stone block seams
+        ctx.strokeStyle = "rgba(8, 10, 15, 0.85)";
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(left + 1, top + 1, w.w - 2, w.h - 2);
+        ctx.strokeStyle = "rgba(130, 150, 185, 0.24)";
+        ctx.lineWidth = 1.6;
+        if (w.w >= w.h) {
+          const midY = top + w.h * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(left + 5, midY);
+          ctx.lineTo(left + w.w - 5, midY);
+          for (let bx = left + 34; bx < left + w.w - 12; bx += 42) {
+            ctx.moveTo(bx, top + 5);
+            ctx.lineTo(bx, midY);
+            ctx.moveTo(bx - 21, midY);
+            ctx.lineTo(bx - 21, top + w.h - 5);
+          }
+          ctx.stroke();
+        } else {
+          const midX = left + w.w * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(midX, top + 5);
+          ctx.lineTo(midX, top + w.h - 5);
+          for (let by = top + 34; by < top + w.h - 12; by += 42) {
+            ctx.moveTo(left + 5, by);
+            ctx.lineTo(midX, by);
+            ctx.moveTo(midX, by - 21);
+            ctx.lineTo(left + w.w - 5, by - 21);
+          }
+          ctx.stroke();
+        }
+        continue;
+      }
 
       if (w.isBrickWall) {
         // Thick 46px Red-Terracotta Brick Maze Wall with 3 staggered mortar brick courses!
@@ -30811,9 +31121,10 @@ body.touch-mode-active .owner-admin-bar {
       ctx.restore();
     }
 
-    // 🌙 Dynamic Night Mode & Aimed Flashlight Overlay (fast 1/3-res offscreen canvas — zero shadowBlur!)
-    if (nightBlend > 0.01) {
-      const lScale = 0.34;
+    // 🌙 Dynamic Night Mode & Wall-Blocked Raycasted Flashlight Overlay (zero shadowBlur!)
+    const isDarkMazeMap = Boolean(getCurrentPreset().isDarkMaze);
+    if (nightBlend > 0.01 || isDarkMazeMap) {
+      const lScale = isDarkMazeMap ? 0.55 : 0.36;
       const lw = Math.max(64, Math.ceil(viewW * lScale));
       const lh = Math.max(64, Math.ceil(viewH * lScale));
       if (lightCanvas.width !== lw || lightCanvas.height !== lh) {
@@ -30822,12 +31133,65 @@ body.touch-mode-active .owner-admin-bar {
       }
       lightCtx.globalCompositeOperation = "source-over";
       lightCtx.clearRect(0, 0, lw, lh);
-      lightCtx.fillStyle = `rgba(4, 9, 26, ${(nightBlend * 0.84).toFixed(3)})`;
+      // Pure pitch-black on The Dark Maze so you can ONLY see inside your flashlight beam!
+      lightCtx.fillStyle = isDarkMazeMap
+        ? "rgba(0, 0, 0, 1)"
+        : `rgba(4, 9, 26, ${(nightBlend * 0.84).toFixed(3)})`;
       lightCtx.fillRect(0, 0, lw, lh);
 
-      lightCtx.globalCompositeOperation = "destination-out";
       const toLX = (wx) => (wx - camLeft) * zoom * lScale;
       const toLY = (wy) => (wy - camTop) * zoom * lScale;
+
+      // Pre-filter solid walls near the player for super-fast ray-vs-AABB flashlight occlusion
+      const fWorldRange = isDarkMazeMap ? 560 : 420;
+      const fSpread = isDarkMazeMap ? 0.48 : 0.38;
+      const wallReveal = isDarkMazeMap ? 14 : 8;
+      const floorWalls = getWallsForFloor(currentFloor);
+      const occluders = [];
+      const padRange = fWorldRange + 140;
+      for (let i = 0; i < floorWalls.length; i++) {
+        const w = floorWalls[i];
+        if (w.broken || w.doorOpen || w.isGlass) continue;
+        if (
+          Math.abs(w.x - player.x) <= w.w * 0.5 + padRange &&
+          Math.abs(w.y - player.y) <= w.h * 0.5 + padRange
+        ) {
+          occluders.push(w);
+        }
+      }
+
+      // Compute razor-sharp wall-occluded Flashlight Cone visibility polygon
+      const conePts = buildLightVisibilityPoly(
+        player.x,
+        player.y,
+        player.angle,
+        fSpread,
+        fWorldRange,
+        occluders,
+        wallReveal,
+        isDarkMazeMap ? 72 : 48
+      );
+
+      // Compute wall-occluded tight personal glow right around the player (never leaks through walls!)
+      const auraRange = isDarkMazeMap ? 66 : 128;
+      const auraPts =
+        occluders.length > 0
+          ? buildLightVisibilityPoly(
+              player.x,
+              player.y,
+              0,
+              Math.PI,
+              auraRange,
+              occluders,
+              isDarkMazeMap ? 10 : 8,
+              40
+            )
+          : null;
+
+      lightCtx.globalCompositeOperation = "destination-out";
+      const px = toLX(player.x);
+      const py = toLY(player.y);
+
       const punchCircle = (wx, wy, rad, alpha = 1) => {
         const lx = toLX(wx);
         const ly = toLY(wy);
@@ -30842,43 +31206,101 @@ body.touch-mode-active .owner-admin-bar {
         lightCtx.fill();
       };
 
-      // Player personal aura + bright aimed Flashlight Cone!
-      punchCircle(player.x, player.y, 130, 0.96);
-      const px = toLX(player.x);
-      const py = toLY(player.y);
-      const fLen = 380 * zoom * lScale;
-      const fSpread = 0.36;
-      const fg = lightCtx.createRadialGradient(px, py, 8 * zoom * lScale, px, py, fLen);
-      fg.addColorStop(0, "rgba(0,0,0,0.98)");
-      fg.addColorStop(0.7, "rgba(0,0,0,0.78)");
+      // Punch wall-occluded tight personal aura around player
+      if (auraPts && auraPts.length >= 3) {
+        const ar = auraRange * zoom * lScale;
+        const ag = lightCtx.createRadialGradient(px, py, ar * 0.18, px, py, ar);
+        ag.addColorStop(0, "rgba(0,0,0,0.98)");
+        ag.addColorStop(0.65, isDarkMazeMap ? "rgba(0,0,0,0.72)" : "rgba(0,0,0,0.82)");
+        ag.addColorStop(1, "rgba(0,0,0,0)");
+        lightCtx.fillStyle = ag;
+        lightCtx.beginPath();
+        lightCtx.moveTo(toLX(auraPts[0].x), toLY(auraPts[0].y));
+        for (let i = 1; i < auraPts.length; i++) {
+          lightCtx.lineTo(toLX(auraPts[i].x), toLY(auraPts[i].y));
+        }
+        lightCtx.closePath();
+        lightCtx.fill();
+      } else {
+        punchCircle(player.x, player.y, auraRange, 0.96);
+      }
+
+      // Punch razor-sharp wall-occluded Flashlight Cone!
+      const fLen = fWorldRange * zoom * lScale;
+      const fg = lightCtx.createRadialGradient(px, py, 6 * zoom * lScale, px, py, fLen);
+      fg.addColorStop(0, "rgba(0,0,0,1)");
+      fg.addColorStop(0.55, isDarkMazeMap ? "rgba(0,0,0,0.95)" : "rgba(0,0,0,0.84)");
+      fg.addColorStop(0.84, isDarkMazeMap ? "rgba(0,0,0,0.68)" : "rgba(0,0,0,0.52)");
       fg.addColorStop(1, "rgba(0,0,0,0)");
       lightCtx.fillStyle = fg;
       lightCtx.beginPath();
       lightCtx.moveTo(px, py);
-      lightCtx.arc(px, py, fLen, player.angle - fSpread, player.angle + fSpread);
+      for (let i = 0; i < conePts.length; i++) {
+        lightCtx.lineTo(toLX(conePts[i].x), toLY(conePts[i].y));
+      }
       lightCtx.closePath();
       lightCtx.fill();
 
-      // Light pools around burning props, Contraptions, vehicles, fireballs, gas fires & lit matches!
+      // Dynamic light pools (on Dark Maze, ONLY lit if in direct line-of-sight AND wall-occluded so nothing leaks through walls!)
+      const punchDynamicLight = (wx, wy, rad, alpha) => {
+        if (isDarkMazeMap) {
+          if (Math.hypot(wx - player.x, wy - player.y) > fWorldRange + rad) return;
+          if (!hasLineOfSight(player.x, player.y, wx, wy, currentFloor, false)) return;
+          const pts = buildLightVisibilityPoly(wx, wy, 0, Math.PI, rad, occluders, 10, 24);
+          if (pts.length < 3) return;
+          const lx = toLX(wx);
+          const ly = toLY(wy);
+          const lr = rad * zoom * lScale;
+          const g = lightCtx.createRadialGradient(lx, ly, lr * 0.1, lx, ly, lr);
+          g.addColorStop(0, `rgba(0,0,0,${alpha})`);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          lightCtx.fillStyle = g;
+          lightCtx.beginPath();
+          lightCtx.moveTo(toLX(pts[0].x), toLY(pts[0].y));
+          for (let k = 1; k < pts.length; k++) lightCtx.lineTo(toLX(pts[k].x), toLY(pts[k].y));
+          lightCtx.closePath();
+          lightCtx.fill();
+          return;
+        }
+        punchCircle(wx, wy, rad, alpha);
+      };
+
       for (let i = 0; i < props.length; i++) {
         const p = props[i];
         if (!isPropVisibleOnCurrentFloor(p)) continue;
-        if (p.fireTimer > 0) punchCircle(p.x, p.y, 135, 0.95);
-        else if (p.isBoombox && p.activeOn) punchCircle(p.x, p.y, 210, 0.92);
-        else if (p.isTeslaCoil && p.activeOn) punchCircle(p.x, p.y, 165, 0.88);
-        else if (p.isTurret && p.activeOn) punchCircle(p.x, p.y, 120, 0.78);
-        else if (p.isKart) punchCircle(p.x + Math.cos(p.angle) * 70, p.y + Math.sin(p.angle) * 70, 150, 0.85);
+        if (p.fireTimer > 0) punchDynamicLight(p.x, p.y, 135, 0.95);
+        else if (p.isBoombox && p.activeOn) punchDynamicLight(p.x, p.y, 200, 0.9);
+        else if (p.isTeslaCoil && p.activeOn) punchDynamicLight(p.x, p.y, 160, 0.88);
+        else if (p.isTurret && p.activeOn) punchDynamicLight(p.x, p.y, 115, 0.78);
+        else if (p.isKart) punchDynamicLight(p.x + Math.cos(p.angle) * 70, p.y + Math.sin(p.angle) * 70, 145, 0.85);
       }
       for (let i = 0; i < gasPuddles.length; i++) {
-        if (gasPuddles[i].burning && gasPuddles[i].igniteDelay <= 0) punchCircle(gasPuddles[i].x, gasPuddles[i].y, 95, 0.9);
+        if (gasPuddles[i].burning && gasPuddles[i].igniteDelay <= 0) punchDynamicLight(gasPuddles[i].x, gasPuddles[i].y, 92, 0.9);
       }
-      for (let i = 0; i < litMatches.length; i++) punchCircle(litMatches[i].x, litMatches[i].y, 68, 0.82);
-      for (let i = 0; i < fireballs.length; i++) punchCircle(fireballs[i].x, fireballs[i].y, fireballs[i].r * 2.2, 1);
-      for (let i = 0; i < lightningBolts.length; i++) punchCircle(lightningBolts[i].x, lightningBolts[i].y, 280, 1);
-      for (let i = 0; i < fireworks.length; i++) punchCircle(fireworks[i].x, fireworks[i].y, 135, 0.92);
+      for (let i = 0; i < litMatches.length; i++) punchDynamicLight(litMatches[i].x, litMatches[i].y, 72, 0.86);
+      for (let i = 0; i < fireballs.length; i++) punchDynamicLight(fireballs[i].x, fireballs[i].y, fireballs[i].r * 2.2, 1);
+      for (let i = 0; i < lightningBolts.length; i++) punchDynamicLight(lightningBolts[i].x, lightningBolts[i].y, 260, 1);
+      for (let i = 0; i < fireworks.length; i++) punchDynamicLight(fireworks[i].x, fireworks[i].y, 130, 0.92);
 
+      // Subtle atmospheric warm flashlight beam tint inside the exact wall-occluded cone!
       ctx.save();
       ctx.scale(dpr, dpr);
+      if (isDarkMazeMap && conePts.length >= 2) {
+        const sx = (player.x - camLeft) * zoom;
+        const sy = (player.y - camTop) * zoom;
+        const beamGrad = ctx.createRadialGradient(sx, sy, 8 * zoom, sx, sy, fWorldRange * zoom);
+        beamGrad.addColorStop(0, "rgba(255, 246, 205, 0.22)");
+        beamGrad.addColorStop(0.5, "rgba(255, 238, 185, 0.09)");
+        beamGrad.addColorStop(1, "rgba(255, 238, 185, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        for (let i = 0; i < conePts.length; i++) {
+          ctx.lineTo((conePts[i].x - camLeft) * zoom, (conePts[i].y - camTop) * zoom);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.drawImage(lightCanvas, 0, 0, viewW, viewH);
       ctx.restore();
     }
