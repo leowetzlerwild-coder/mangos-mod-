@@ -392,9 +392,14 @@ html, body {
   filter: brightness(1.08);
 }
 
+.title-servers-hero {
+  border-color: #90e0ef;
+  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 55%, #1d4ed8 100%);
+}
+
 .title-nav-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 7px;
 }
 
@@ -2362,6 +2367,19 @@ body.touch-mode-active #hud-bottom {
   transform: scale(1.06);
 }
 
+.hud-item-ctrls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hud-item-ctrls:empty {
+  display: none;
+}
+
 .tc-chip:active,
 .tc-chip.pressed {
   transform: scale(0.93);
@@ -2547,12 +2565,12 @@ body.touch-mode-active #hud-bottom {
         </div>
 
         <button id="title-play-btn" class="title-play-btn" type="button">▶ PLAY SANDBOX</button>
+        <button id="title-servers-btn" class="title-play-btn title-servers-hero" type="button">🌐 ONLINE SERVERS</button>
 
         <div class="title-nav-row">
           <button id="title-maps-btn" class="title-nav-btn active" type="button">🗺️ Choose Map</button>
           <button id="title-saves-btn" class="title-nav-btn" type="button">💾 Saved Worlds</button>
           <button id="title-shop-btn" class="title-nav-btn shop-accent" type="button">🎩 Hats &amp; Shop</button>
-          <button id="title-servers-btn" class="title-nav-btn servers-accent" type="button">🌐 Servers</button>
           <button id="title-settings-btn" class="title-nav-btn" type="button">⚙️ Settings</button>
         </div>
 
@@ -2617,18 +2635,14 @@ body.touch-mode-active #hud-bottom {
     </div>
   </div>
 
-  <!-- Top-right controls legend -->
+  <!-- Top-right controls legend (core controls + dynamic held-item keybinds!) -->
   <div id="hud-top-right" class="hud-panel controls-panel">
     <div class="ctrl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move</span></div>
     <div class="ctrl"><kbd>Shift</kbd> + <kbd>Space</kbd><span>Sprint / Jump</span></div>
     <div class="ctrl"><kbd>Q</kbd> / <kbd>F</kbd><span>Spawn / Tools</span></div>
-    <div class="ctrl"><kbd>E</kbd><span>Use / Eat / Drive</span></div>
+    <div class="ctrl"><kbd>E</kbd><span>Use / Pick Up</span></div>
     <div class="ctrl"><kbd>1</kbd>-<kbd>8</kbd><span>Hotbar Slot</span></div>
-    <div class="ctrl"><kbd>T</kbd> / <kbd>G</kbd><span>Rockets / Drop</span></div>
-    <div class="ctrl"><kbd>R</kbd><span>Throw / Catch 🥏</span></div>
-    <div class="ctrl"><kbd>X</kbd> / <kbd>N</kbd><span>Slow-Mo / Night</span></div>
-    <div class="ctrl"><kbd>L</kbd> / <kbd>H</kbd><span>Low-Grav / Taunt</span></div>
-    <div class="ctrl"><kbd>Z</kbd> / <kbd>LMB</kbd><span>Undo / Fire</span></div>
+    <div id="hud-item-ctrls" class="hud-item-ctrls"></div>
   </div>
 
   <!-- Live Chaos Combo Meter -->
@@ -12750,6 +12764,7 @@ body.touch-mode-active #hud-bottom {
   const comboLabelEl = document.getElementById("combo-label");
   const comboBarFillEl = document.getElementById("combo-bar-fill");
   const gravStatusEl = document.getElementById("grav-status");
+  const hudItemCtrlsEl = document.getElementById("hud-item-ctrls");
   const hotbarEl = document.getElementById("hotbar");
   const spawnMenuEl = document.getElementById("spawn-menu");
   const spawnGridEl = document.getElementById("spawn-grid");
@@ -12925,6 +12940,7 @@ body.touch-mode-active #hud-bottom {
   const LATEST_UPDATE_NAME = "The PvP & iPad Auto-Aim Update";
   let lastStatusText = "";
   let lastStatusClass = "";
+  let lastItemCtrlKey = "";
   let lastHpShown = -1;
 
   // Mod Shop Catalog
@@ -23464,6 +23480,130 @@ body.touch-mode-active #hud-bottom {
       if (lastStatusClass) gravStatusEl.classList.remove(lastStatusClass);
       if (cls) gravStatusEl.classList.add(cls);
       lastStatusClass = cls;
+    }
+    updateItemControlsHud();
+  }
+
+  function updateItemControlsHud() {
+    if (!hudItemCtrlsEl) return;
+    const active = getActiveItem();
+    const drv = player.drivingKart;
+    const drvType = drv ? (drv.isDino ? "dino" : drv.isTank ? "tank" : drv.isUfo ? "ufo" : drv.isBoat ? "boat" : "kart") : "";
+    const holdingPropFlag = heldProp ? 1 : 0;
+    const hasThrusters = props.some((p) => p.thrusters && p.thrusters.length > 0);
+    const hasFlyingFrisbee = activeFrisbees.length > 0;
+    const inServer = Boolean(mp && mp.currentServer);
+
+    const key = `${active.id}|${drvType}|${holdingPropFlag}|${hasThrusters ? 1 : 0}|${hasFlyingFrisbee ? 1 : 0}|${inServer ? 1 : 0}`;
+    if (key === lastItemCtrlKey) return;
+    lastItemCtrlKey = key;
+
+    const rows = [];
+    if (drv) {
+      if (drv.isDino) rows.push([["Space"], "T-Rex Roar 🦖"]);
+      else if (drv.isTank) rows.push([["Space"], "Fire Tank Shell 💥"]);
+      else if (drv.isUfo) rows.push([["Space"], "Abduction Beam 🛸"]);
+      rows.push([["E"], "Exit Vehicle"]);
+    } else if (active.id === "gravgun") {
+      rows.push([["LMB"], "Grab / Throw"]);
+      rows.push([["RMB"], "Punt Launch"]);
+      if (heldProp) {
+        rows.push([["R"], "Rotate Prop"]);
+        rows.push([["Del"], "Delete Prop"]);
+      }
+    } else if (active.id === "toolgun") {
+      rows.push([["LMB"], "Apply Tool"]);
+      rows.push([["RMB"], "Alt / Remove"]);
+      rows.push([["F"], "Switch Tool"]);
+    } else if (active.id === "frisbee") {
+      rows.push([["R"], "Throw Frisbee 🥏"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "boomerang") {
+      rows.push([["Hold R"], "Timing Meter 🪃"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "crowbar") {
+      rows.push([["LMB"], "Clang Smash 🔧"]);
+      rows.push([["RMB"], "Pry Open / Yeet"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "throw_mango") {
+      rows.push([["LMB"], "Throw Mango 🥭"]);
+      rows.push([["RMB"], "3× Volley"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "gasoline_can") {
+      rows.push([["Hold E"], "Pour Fuel ⛽"]);
+      rows.push([["RMB"], "Light Fire 🔥"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "matchbox") {
+      rows.push([["LMB"], "Drop Match 🔥"]);
+      rows.push([["RMB"], "3× Matches"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "sheep_ray") {
+      rows.push([["LMB"], "Sheep Beam 🐑"]);
+      rows.push([["RMB"], "Wool Blast"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "portal_gun") {
+      rows.push([["LMB"], "Blue Portal 🌀"]);
+      rows.push([["RMB"], "Orange Portal"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "flamethrower") {
+      rows.push([["Hold LMB"], "Flame Jet 🔥"]);
+      rows.push([["RMB"], "Airblast"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "fire_extinguisher") {
+      rows.push([["Hold LMB"], "Foam Jet 🧯"]);
+      rows.push([["RMB"], "360° Foam Blast"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "c4_pack") {
+      rows.push([["LMB"], "Throw C4 💣"]);
+      rows.push([["RMB"], "Detonate All"]);
+      rows.push([["G"], "Drop"]);
+    } else if (active.id === "c4_detonator") {
+      rows.push([["LMB"], "Detonate All 💥"]);
+      rows.push([["RMB"], "Plant C4"]);
+      rows.push([["G"], "Drop"]);
+    } else if (WEAPONS[active.id]) {
+      rows.push([["LMB"], WEAPONS[active.id].melee ? "Swing" : "Fire"]);
+      if (
+        active.id === "throw_bomb" ||
+        active.id === "freeze_ray" ||
+        active.id === "tornado_staff" ||
+        active.id === "meteor_caller" ||
+        active.id === "chaos_wand" ||
+        active.id === "fireball_staff" ||
+        active.id === "mjolnir" ||
+        active.id === "infinity_mango" ||
+        active.id === "grappling_hook" ||
+        active.id === "dino_club"
+      ) {
+        rows.push([["RMB"], "Alt Power"]);
+      }
+      rows.push([["G"], "Drop"]);
+    }
+
+    if (hasFlyingFrisbee && active.id !== "frisbee" && !drv) {
+      rows.push([["R"], "Catch Frisbee 🥏"]);
+    }
+    if (hasThrusters) {
+      rows.push([["T"], "Fire Rockets 🚀"]);
+    }
+    if (inServer) {
+      rows.push([["Y"], "Server Chat 💬"]);
+    }
+
+    hudItemCtrlsEl.innerHTML = "";
+    for (let i = 0; i < rows.length; i++) {
+      const [keys, label] = rows[i];
+      const div = document.createElement("div");
+      div.className = "ctrl";
+      keys.forEach((k) => {
+        const kbd = document.createElement("kbd");
+        kbd.textContent = k;
+        div.appendChild(kbd);
+      });
+      const sp = document.createElement("span");
+      sp.textContent = label;
+      div.appendChild(sp);
+      hudItemCtrlsEl.appendChild(div);
     }
   }
 
