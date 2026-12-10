@@ -18639,6 +18639,7 @@ body.touch-mode-active .owner-admin-bar {
       hatchTimer: def.isDinoEgg ? 4.2 : 0,
       isSupplyCrate: Boolean(def.isSupplyCrate),
       scpState: def.npcRole === "scp_096" ? "docile" : null,
+      scpSpawnWait: def.npcRole === "scp_096" ? 5.0 : 0,
       scpTimer: 0,
       scpChaseElapsed: 0,
       scpSoundTimer: 0,
@@ -19212,6 +19213,13 @@ body.touch-mode-active .owner-admin-bar {
 
   function provokeScp096(npc, floatMsg, toastMsg) {
     if (!npc || npc.npcRole !== "scp_096" || npc.scpState !== "docile") return;
+    if ((npc.scpSpawnWait || 0) > 0) {
+      if ((npc.scpWaitMsgCd || 0) <= 0) {
+        npc.scpWaitMsgCd = 0.7;
+        addFloatingText(npc.x, npc.y - 46, `⏳ WAIT ${npc.scpSpawnWait.toFixed(1)}s`, "#a8f5be");
+      }
+      return;
+    }
     npc.scpState = "crying";
     npc.scpTimer = 30.0;
     npc.scpSoundTimer = 0.05;
@@ -27064,6 +27072,8 @@ body.touch-mode-active .owner-admin-bar {
     if (npc.burstCooldown > 0) npc.burstCooldown = Math.max(0, npc.burstCooldown - dt);
     if (npc.handsUpTimer > 0) npc.handsUpTimer = Math.max(0, npc.handsUpTimer - dt);
     if (npc.holdupCooldown > 0) npc.holdupCooldown = Math.max(0, npc.holdupCooldown - dt);
+    if (npc.scpSpawnWait > 0) npc.scpSpawnWait = Math.max(0, npc.scpSpawnWait - dt);
+    if (npc.scpWaitMsgCd > 0) npc.scpWaitMsgCd = Math.max(0, npc.scpWaitMsgCd - dt);
     // In multiplayer servers, the Host runs authoritative NPC AI so both passive & attacking NPCs stay in the exact same place on every screen!
     if (npc.syncedFromHost && mp && mp.currentServer && !mp.currentServer.isHost) return;
     if (npc.slipTimer > 0) {
@@ -27072,6 +27082,97 @@ body.touch-mode-active .owner-admin-bar {
     }
 
     if (npc === heldProp || npc.dead || npc.frozen || (npc.z > 0.35 && !(npc.npcRole === "scp_096" && npc.scpState === "chasing"))) return;
+
+    // 😱 If ANY normal/hostile NPC looks directly at SCP-096, they say "Uh oh!" & sprint away in panic!
+    const canFearScp096 =
+      npc.npcRole !== "scp_096" &&
+      npc.npcRole !== "scp_173" &&
+      npc.npcRole !== "scp_049" &&
+      !npc.isNextbot &&
+      npc.npcRole !== "tower_sniper" &&
+      npc.npcRole !== "tower_gunner";
+    if (canFearScp096) {
+      if (npc.uhOhCooldown > 0) npc.uhOhCooldown = Math.max(0, npc.uhOhCooldown - dt);
+      if (npc.fleeScpTimer > 0) npc.fleeScpTimer = Math.max(0, npc.fleeScpTimer - dt);
+      // Check if this NPC is currently looking toward any living SCP-096 with clear line of sight
+      let spotted096 = null;
+      let spottedDist = Infinity;
+      for (let s = 0; s < props.length; s++) {
+        const sp = props[s];
+        if (sp.npcRole !== "scp_096" || sp.dead || !isOnSameFloor(sp.floor, npc.floor)) continue;
+        const sdx = sp.x - npc.x;
+        const sdy = sp.y - npc.y;
+        const sd = Math.hypot(sdx, sdy);
+        if (sd > 540 || sd >= spottedDist) continue;
+        const angTo096 = Math.atan2(sdy, sdx);
+        const lookingAt096 = Math.abs(angleDiff(angTo096, npc.angle)) <= 0.72;
+        if (lookingAt096 && hasLineOfSight(npc.x, npc.y, sp.x, sp.y, npc.floor || 0, false)) {
+          spotted096 = sp;
+          spottedDist = sd;
+        }
+      }
+      if (spotted096) {
+        npc.fleeScpTarget = spotted096;
+        npc.fleeScpTimer = 4.6;
+        if ((npc.uhOhCooldown || 0) <= 0) {
+          npc.uhOhCooldown = 4.2;
+          addFloatingText(npc.x, npc.y - 34, "😱 Uh oh!", "#ffe066");
+          if ((npc.z || 0) <= 0.05) npc.vz = 1.25;
+        }
+      }
+      if (npc.fleeScpTimer > 0 && npc.fleeScpTarget && !npc.fleeScpTarget.dead) {
+        const fdx = npc.x - npc.fleeScpTarget.x;
+        const fdy = npc.y - npc.fleeScpTarget.y;
+        const fd = Math.hypot(fdx, fdy) || 1;
+        let runX = fdx / fd;
+        let runY = fdy / fd;
+        // Steer gently away from arena borders so fleeing NPCs keep running smoothly
+        const edgePad = WALL_MARGIN + 95;
+        if (npc.x < edgePad) runX += 0.9;
+        else if (npc.x > WORLD_W - edgePad) runX -= 0.9;
+        if (npc.y < edgePad) runY += 0.9;
+        else if (npc.y > WORLD_H - edgePad) runY -= 0.9;
+        const rLen = Math.hypot(runX, runY) || 1;
+        runX /= rLen;
+        runY /= rLen;
+        // If a wall blocks straight flight, angle sideways along the corridor
+        if (!hasLineOfSight(npc.x, npc.y, npc.x + runX * 58, npc.y + runY * 58, npc.floor || 0, false)) {
+          const alt1X = -runY, alt1Y = runX;
+          const alt2X = runY, alt2Y = -runX;
+          if (hasLineOfSight(npc.x, npc.y, npc.x + alt1X * 58, npc.y + alt1Y * 58, npc.floor || 0, false)) {
+            runX = alt1X;
+            runY = alt1Y;
+          } else {
+            runX = alt2X;
+            runY = alt2Y;
+          }
+        }
+        const fleeAng = Math.atan2(runY, runX);
+        npc.angle += angleDiff(fleeAng, npc.angle) * Math.min(1, dt * 13);
+        npc.angVel *= 0.75;
+        npc.vx += runX * 920 * dt;
+        npc.vy += runY * 920 * dt;
+        const curSpd = Math.hypot(npc.vx, npc.vy);
+        const fleeMax = 215;
+        if (curSpd > fleeMax && npc.flingGlide <= 0) {
+          npc.vx = (npc.vx / curSpd) * fleeMax;
+          npc.vy = (npc.vy / curSpd) * fleeMax;
+        }
+        if (Math.random() < dt * 8) {
+          pushParticle({
+            x: npc.x - runX * 14,
+            y: npc.y - runY * 14,
+            vx: -runX * 35 + (Math.random() - 0.5) * 20,
+            vy: -runY * 35 + (Math.random() - 0.5) * 20,
+            life: 0.28,
+            maxLife: 0.28,
+            size: 3.4,
+            color: "#e2e8f0",
+          });
+        }
+        return;
+      }
+    }
 
     // 🛡️ Dark Maze Chill Safe Zone: physically repel EVERY NPC (including SCPs & Nextbots!) from entering!
     if (currentPresetId === "dark_maze" && WORLD_PRESETS.dark_maze.safeRoom) {
@@ -27494,6 +27595,8 @@ body.touch-mode-active .owner-admin-bar {
         if (npc.scpState === "docile") {
           npc.vx *= Math.pow(0.84, dt * 60);
           npc.vy *= Math.pow(0.84, dt * 60);
+          // Wait full 5 seconds after spawning before looking at SCP-096 can activate it!
+          if ((npc.scpSpawnWait || 0) > 0) return;
           if (!isMenuOpen() && (targetObj.kind === "player" || targetObj.kind === "remote_player") && distT <= 940) {
             const angPlayerTo096 = Math.atan2(npc.y - tgt.y, npc.x - tgt.x);
             const playerFacing096 = Math.abs(angleDiff(angPlayerTo096, tgt.angle)) <= 0.48;
@@ -29698,10 +29801,12 @@ body.touch-mode-active .owner-admin-bar {
       }
     }
 
-    // SCP-096 30s crying countdown / rage banner / disco dancing Easter egg & SCP-173 warning!
+    // SCP-096 5s spawn wait / 30s crying countdown / rage banner / disco dancing Easter egg & SCP-173 warning!
     if (prop.npcRole === "scp_096" && !prop.dead && skyAlpha > 0.2) {
       if (prop.scpDancing) {
         drawTag(prop.x, prop.y - 64, "🕺 SCP-096 IS VIBING!! 🪩", "#ffe066", "rgba(247, 37, 133, 0.94)");
+      } else if (prop.scpState === "docile" && (prop.scpSpawnWait || 0) > 0) {
+        drawTag(prop.x, prop.y - 62, `⏳ SCP-096 WAIT • ${prop.scpSpawnWait.toFixed(1)}s`, "#a8f5be", "rgba(22, 101, 52, 0.92)");
       } else if (prop.scpState === "crying") {
         drawTag(prop.x, prop.y - 62, `😭 SCP-096 CRYING • ${prop.scpTimer.toFixed(1)}s`, "#ffb3c1", "rgba(239, 71, 111, 0.92)");
       } else if (prop.scpState === "chasing") {
