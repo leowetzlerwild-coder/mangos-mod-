@@ -17417,6 +17417,9 @@ body.touch-mode-active #hud-bottom {
 
     const beamColor = activeToolMode === "brainwash" ? "#f72585" : "#48bfe3";
     toolBeams.push({ x1: startX, y1: startY, x2: endX, y2: endY, color: beamColor, life: 0.16, maxLife: 0.16 });
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({ type: "beam", x1: Math.round(startX), y1: Math.round(startY), x2: Math.round(endX), y2: Math.round(endY), color: beamColor, floor: currentFloor });
+    }
     player.weaponRecoil = 4;
 
     if (isSplash) {
@@ -18826,6 +18829,9 @@ body.touch-mode-active #hud-bottom {
     const endY = Math.max(WALL_MARGIN, Math.min(WORLD_H - WALL_MARGIN, noz.y + dy * range));
     const beamColor = shatterMode ? "#ff9f1c" : "#4cc9f0";
     toolBeams.push({ x1: noz.x, y1: noz.y, x2: endX, y2: endY, color: beamColor, life: 0.22, maxLife: 0.22 });
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({ type: "beam", x1: Math.round(noz.x), y1: Math.round(noz.y), x2: Math.round(endX), y2: Math.round(endY), color: beamColor, floor: currentFloor });
+    }
 
     let affected = 0;
     const snap = props.slice();
@@ -18911,6 +18917,9 @@ body.touch-mode-active #hud-bottom {
     const endX = Math.max(WALL_MARGIN, Math.min(WORLD_W - WALL_MARGIN, noz.x + dx * range));
     const endY = Math.max(WALL_MARGIN, Math.min(WORLD_H - WALL_MARGIN, noz.y + dy * range));
     toolBeams.push({ x1: noz.x, y1: noz.y, x2: endX, y2: endY, color: "#f72585", life: 0.24, maxLife: 0.24 });
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({ type: "beam", x1: Math.round(noz.x), y1: Math.round(noz.y), x2: Math.round(endX), y2: Math.round(endY), color: "#f72585", floor: currentFloor });
+    }
     audio.playSheepBaa();
 
     // Find closest target along beam
@@ -19212,6 +19221,9 @@ body.touch-mode-active #hud-bottom {
     const endX = best ? best.x : Math.max(WALL_MARGIN, Math.min(WORLD_W - WALL_MARGIN, noz.x + dx * range));
     const endY = best ? best.y : Math.max(WALL_MARGIN, Math.min(WORLD_H - WALL_MARGIN, noz.y + dy * range));
     toolBeams.push({ x1: noz.x, y1: noz.y, x2: endX, y2: endY, color: "#f72585", life: 0.24, maxLife: 0.24 });
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({ type: "beam", x1: Math.round(noz.x), y1: Math.round(noz.y), x2: Math.round(endX), y2: Math.round(endY), color: "#f72585", floor: currentFloor });
+    }
     audio.playMagicCast();
 
     if (best) {
@@ -19541,6 +19553,15 @@ body.touch-mode-active #hud-bottom {
     };
     gasPuddles.push(gp);
     gasPourCooldown = 0.045;
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({
+        type: "gas_pour",
+        x: Math.round(sx),
+        y: Math.round(sy),
+        r: Number(gp.r.toFixed(1)),
+        floor: currentFloor,
+      });
+    }
 
     // If pouring straight onto an already-burning puddle or burning prop, ignite immediately!
     for (let i = 0; i < gasPuddles.length - 1; i++) {
@@ -19568,6 +19589,9 @@ body.touch-mode-active #hud-bottom {
     spawnBurst(lx, ly, "#ffd166", 14, 1.0);
     spawnBurst(lx, ly, "#ff595e", 10, 0.9);
     shockwaves.push({ x: lx, y: ly, r: 6, maxR: 54, alpha: 0.85, color: "#ff9f1c" });
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({ type: "gas_light", x: Math.round(lx), y: Math.round(ly), floor: currentFloor });
+    }
 
     const litGas = igniteGasAt(lx, ly, 82, currentFloor, false);
     let litProps = 0;
@@ -19601,13 +19625,14 @@ body.touch-mode-active #hud-bottom {
     const baseAng = dist > 4 ? Math.atan2(dy, dx) : player.angle;
     const throwSpd = Math.min(265, Math.max(48, dist * 1.45));
     const count = altMode ? 3 : 1;
+    const syncedMatches = [];
 
     for (let k = 0; k < count; k++) {
       const spread = count === 1 ? (Math.random() - 0.5) * 0.14 : (k - 1) * 0.28 + (Math.random() - 0.5) * 0.08;
       const ang = baseAng + spread;
       const spd = throwSpd * (0.9 + Math.random() * 0.2);
       if (litMatches.length >= 45) litMatches.shift();
-      litMatches.push({
+      const mObj = {
         x: muzzleX,
         y: muzzleY,
         vx: Math.cos(ang) * spd + player.vx * 0.25,
@@ -19621,7 +19646,21 @@ body.touch-mode-active #hud-bottom {
         maxLife: 4.5,
         igniteTick: 0,
         seed: Math.random() * Math.PI * 2,
+      };
+      litMatches.push(mObj);
+      syncedMatches.push({
+        x: Math.round(mObj.x),
+        y: Math.round(mObj.y),
+        vx: Math.round(mObj.vx),
+        vy: Math.round(mObj.vy),
+        z: Number(mObj.z.toFixed(2)),
+        vz: Number(mObj.vz.toFixed(2)),
+        angle: Number(mObj.angle.toFixed(2)),
+        angVel: Number(mObj.angVel.toFixed(1)),
       });
+    }
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({ type: "match_drop", matches: syncedMatches, floor: currentFloor });
     }
   }
 
@@ -19679,6 +19718,15 @@ body.touch-mode-active #hud-bottom {
     player.weaponCooldown = 0.055;
     player.weaponRecoil = 2.2;
     audio.playExtinguisherSpray();
+    if (mp && mp.currentServer && Math.random() < 0.55) {
+      mp.sendRoomEvent({
+        type: "foam_jet",
+        x: Math.round(muzzleX),
+        y: Math.round(muzzleY),
+        angle: Number(player.angle.toFixed(2)),
+        floor: currentFloor,
+      });
+    }
 
     // Propulsion recoil pushes the player backward (hilarious on Ice Rink & Moon Base!)
     const preset = getCurrentPreset();
@@ -19869,6 +19917,15 @@ body.touch-mode-active #hud-bottom {
     // LMB: Roaring continuous flamethrower stream!
     player.weaponCooldown = 0.045;
     player.weaponRecoil = 1.6;
+    if (mp && mp.currentServer && Math.random() < 0.55) {
+      mp.sendRoomEvent({
+        type: "flame_jet",
+        x: Math.round(muzzleX),
+        y: Math.round(muzzleY),
+        angle: Number(player.angle.toFixed(2)),
+        floor: currentFloor,
+      });
+    }
     if (Math.random() < 0.45) audio.playFlameJet();
     for (let k = 0; k < 5; k++) {
       const sp = player.angle + (Math.random() - 0.5) * 0.36;
@@ -19934,6 +19991,19 @@ body.touch-mode-active #hud-bottom {
       spin: 0,
       angVel: (Math.random() < 0.5 ? 1 : -1) * 12,
     });
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({
+        type: "bomb_throw",
+        x: Math.round(muzzleX),
+        y: Math.round(muzzleY),
+        tx: Math.round(targetX),
+        ty: Math.round(targetY),
+        dur: Number(flightDur.toFixed(2)),
+        peak: Number(arcPeak.toFixed(2)),
+        isCluster: true,
+        floor: currentFloor,
+      });
+    }
     spawnBurst(muzzleX, muzzleY, "#ffd166", 6, 0.7);
     audio.playBombThrow();
   }
@@ -20147,6 +20217,19 @@ body.touch-mode-active #hud-bottom {
         angVel: (Math.random() < 0.5 ? 1 : -1) * 10,
       });
       spawnBurst(muzzleX, muzzleY, "#ffbf47", 5, 0.6);
+      if (mp && mp.currentServer) {
+        mp.sendRoomEvent({
+          type: "bomb_throw",
+          x: Math.round(muzzleX),
+          y: Math.round(muzzleY),
+          tx: Math.round(targetX),
+          ty: Math.round(targetY),
+          dur: Number(flightDur.toFixed(2)),
+          peak: Number(arcPeak.toFixed(2)),
+          isC4: true,
+          floor: currentFloor,
+        });
+      }
       audio.playBombThrow();
       return;
     }
@@ -20184,6 +20267,19 @@ body.touch-mode-active #hud-bottom {
         angVel: (Math.random() < 0.5 ? 1 : -1) * 11,
       });
       spawnBurst(muzzleX, muzzleY, "#ffd166", 6, 0.7);
+      if (mp && mp.currentServer) {
+        mp.sendRoomEvent({
+          type: "bomb_throw",
+          x: Math.round(muzzleX),
+          y: Math.round(muzzleY),
+          tx: Math.round(targetX),
+          ty: Math.round(targetY),
+          dur: Number(flightDur.toFixed(2)),
+          peak: Number(arcPeak.toFixed(2)),
+          impactDetonate: Boolean(altMode),
+          floor: currentFloor,
+        });
+      }
       audio.playBombThrow();
       return;
     }
@@ -20208,6 +20304,16 @@ body.touch-mode-active #hud-bottom {
         life: 3.2,
       });
       spawnBurst(muzzleX, muzzleY, isMangoShot ? "#ffe066" : "#ffbf47", 12, 1.1);
+      if (mp && mp.currentServer) {
+        mp.sendRoomEvent({
+          type: "rocket_fire",
+          x: Math.round(muzzleX),
+          y: Math.round(muzzleY),
+          angle: Number(player.angle.toFixed(3)),
+          isMango: isMangoShot,
+          floor: currentFloor,
+        });
+      }
       audio.playRpgLaunch();
       return;
     }
@@ -20232,6 +20338,15 @@ body.touch-mode-active #hud-bottom {
         spin: 0,
       });
       spawnBurst(muzzleX, muzzleY, "#c77dff", 14, 1.0);
+      if (mp && mp.currentServer) {
+        mp.sendRoomEvent({
+          type: "blackhole_fire",
+          x: Math.round(muzzleX),
+          y: Math.round(muzzleY),
+          angle: Number(player.angle.toFixed(3)),
+          floor: currentFloor,
+        });
+      }
       audio.playBlackHole();
       return;
     }
@@ -22669,6 +22784,7 @@ body.touch-mode-active #hud-bottom {
       const rFloor = r.floor !== undefined ? r.floor : currentFloor;
       if (boom) {
         rockets.splice(i, 1);
+        if (r.isRemoteVisual) continue;
         const blastR = r.isGoldShell ? 355 : r.isDragonFireball ? 340 : r.isCannonball ? 320 : 290;
         const blastD = r.isGoldShell ? 220 : r.isDragonFireball ? 215 : r.isCannonball ? 195 : 175;
         triggerExplosionAt(r.x, r.y, blastR, blastD, rFloor);
@@ -22754,6 +22870,7 @@ body.touch-mode-active #hud-bottom {
 
       if (b.fuse <= 0) {
         thrownBombs.splice(i, 1);
+        if (b.isRemoteVisual) continue;
         const bFloor = b.floor !== undefined ? b.floor : currentFloor;
         if (b.isCluster) {
           triggerExplosionAt(b.x, b.y, 260, 145, bFloor);
@@ -28247,19 +28364,25 @@ body.touch-mode-active #hud-bottom {
     // Active bullets
     for (let i = 0; i < bullets.length; i++) {
       const b = bullets[i];
+      if (b.floor !== undefined && !isOnSameFloor(b.floor, currentFloor)) continue;
+      const spd = Math.hypot(b.vx, b.vy) || 1;
+      const segLen = Math.hypot(b.x - b.prevX, b.y - b.prevY);
+      const minTail = b.owner === "remote_fx" ? 48 : 34;
+      const tailX = segLen < minTail ? b.x - (b.vx / spd) * minTail : b.prevX;
+      const tailY = segLen < minTail ? b.y - (b.vy / spd) * minTail : b.prevY;
       ctx.save();
       ctx.lineCap = "round";
-      ctx.strokeStyle = b.owner === "npc" ? "rgba(255, 77, 109, 0.35)" : "rgba(255, 159, 28, 0.35)";
-      ctx.lineWidth = b.tracerWidth + 4;
+      ctx.strokeStyle = b.owner === "npc" ? "rgba(255, 77, 109, 0.42)" : "rgba(255, 191, 71, 0.48)";
+      ctx.lineWidth = (b.tracerWidth || 2.5) + 4.5;
       ctx.beginPath();
-      ctx.moveTo(b.prevX, b.prevY);
+      ctx.moveTo(tailX, tailY);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
 
-      ctx.strokeStyle = b.tracerColor;
-      ctx.lineWidth = b.tracerWidth;
+      ctx.strokeStyle = b.tracerColor || "#ffe066";
+      ctx.lineWidth = Math.max(2.4, b.tracerWidth || 2.5);
       ctx.beginPath();
-      ctx.moveTo(b.prevX, b.prevY);
+      ctx.moveTo(tailX, tailY);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
       ctx.restore();
@@ -29787,6 +29910,28 @@ body.touch-mode-active #hud-bottom {
       Props.drawFireExtinguisherShape(ctx, 0.86);
     } else if (weaponId === "gasoline_can") {
       Props.drawGasolineCanShape(ctx, 0.86);
+    } else if (weaponId === "matchbox") {
+      Props.drawMatchboxShape(ctx, 0.94);
+    } else if (weaponId === "throw_bomb") {
+      Props.drawBombShape(ctx, 0.84, 0.3);
+    } else if (weaponId === "c4_pack") {
+      Props.drawC4Shape(ctx, 0.86);
+    } else if (weaponId === "c4_detonator") {
+      Props.drawDetonatorShape(ctx, 0.9, 0.4);
+    } else if (weaponId === "cluster_grenade") {
+      Props.drawClusterGrenadeShape(ctx, 0.92);
+    } else if (weaponId === "tornado_staff") {
+      Props.drawTornadoStaffShape(ctx, 0.86);
+    } else if (weaponId === "meteor_caller") {
+      Props.drawMeteorCallerShape(ctx, 0.9);
+    } else if (weaponId === "lightning_rod") {
+      Props.drawLightningRodShape(ctx, 0.86);
+    } else if (weaponId === "chaos_wand") {
+      Props.drawChaosWandShape(ctx, 0.9);
+    } else if (weaponId === "fireball_staff") {
+      Props.drawFireballStaffShape(ctx, 0.86);
+    } else if (weaponId === "infinity_mango") {
+      Props.drawInfinityMangoShape(ctx, 0.86);
     } else {
       Props.drawGravityGunShape(ctx, 0.85, false, 1);
     }
@@ -30087,6 +30232,215 @@ body.touch-mode-active #hud-bottom {
             else if (evt.isSniper) audio.playSniperShot();
             else if (pellets > 1) audio.playShotgun();
             else audio.playAssaultShot();
+          }
+        } else if (evt.type === "gas_pour") {
+          const gx = Number(evt.x) || 0;
+          const gy = Number(evt.y) || 0;
+          const gFloor = evt.floor || 0;
+          if (gasPuddles.length >= 260) gasPuddles.shift();
+          const gp = {
+            x: gx,
+            y: gy,
+            floor: gFloor,
+            r: Number(evt.r) || 19,
+            life: 60.0,
+            maxLife: 60.0,
+            burning: false,
+            burnLife: 5.5,
+            maxBurnLife: 5.5,
+            igniteDelay: 0,
+            spreadDone: false,
+            dmgTick: 0,
+            seed: Math.random() * Math.PI * 2,
+          };
+          gasPuddles.push(gp);
+          for (let i = 0; i < gasPuddles.length - 1; i++) {
+            const other = gasPuddles[i];
+            if (other.burning && isOnSameFloor(other.floor, gFloor) && Math.hypot(other.x - gx, other.y - gy) <= other.r + gp.r + 12) {
+              gp.burning = true;
+              gp.igniteDelay = 0.04;
+              break;
+            }
+          }
+          if (isOnSameFloor(gFloor, currentFloor)) {
+            pushParticle({
+              x: gx,
+              y: gy,
+              vx: (Math.random() - 0.5) * 40,
+              vy: (Math.random() - 0.5) * 40,
+              life: 0.22,
+              maxLife: 0.22,
+              size: 3.2,
+              color: "#e9c46a",
+            });
+          }
+        } else if (evt.type === "gas_light") {
+          const lx = Number(evt.x) || 0;
+          const ly = Number(evt.y) || 0;
+          const lFloor = evt.floor || 0;
+          igniteGasAt(lx, ly, 82, lFloor, false);
+          if (isOnSameFloor(lFloor, currentFloor)) {
+            audio.playMatchIgnite();
+            spawnBurst(lx, ly, "#ffd166", 12, 1.0);
+            spawnBurst(lx, ly, "#ff595e", 8, 0.9);
+            shockwaves.push({ x: lx, y: ly, r: 6, maxR: 54, alpha: 0.85, color: "#ff9f1c" });
+          }
+        } else if (evt.type === "match_drop" && Array.isArray(evt.matches)) {
+          const mFloor = evt.floor || 0;
+          for (let i = 0; i < evt.matches.length; i++) {
+            const m = evt.matches[i];
+            if (litMatches.length >= 45) litMatches.shift();
+            litMatches.push({
+              x: Number(m.x) || 0,
+              y: Number(m.y) || 0,
+              vx: Number(m.vx) || 0,
+              vy: Number(m.vy) || 0,
+              z: Number(m.z) || 0.45,
+              vz: Number(m.vz) || 1.1,
+              floor: mFloor,
+              angle: Number(m.angle) || 0,
+              angVel: Number(m.angVel) || 8,
+              life: 4.5,
+              maxLife: 4.5,
+              igniteTick: 0,
+              seed: Math.random() * Math.PI * 2,
+            });
+          }
+          if (isOnSameFloor(mFloor, currentFloor)) audio.playMatchIgnite();
+        } else if (evt.type === "flame_jet") {
+          const fx = Number(evt.x) || 0;
+          const fy = Number(evt.y) || 0;
+          const fang = Number(evt.angle) || 0;
+          const fFloor = evt.floor || 0;
+          igniteGasAt(fx + Math.cos(fang) * 115, fy + Math.sin(fang) * 115, 110, fFloor, true);
+          if (isOnSameFloor(fFloor, currentFloor)) {
+            if (Math.random() < 0.45) audio.playFlameJet();
+            for (let k = 0; k < 5; k++) {
+              const sp = fang + (Math.random() - 0.5) * 0.36;
+              const vel = 420 + Math.random() * 260;
+              pushParticle({
+                x: fx + (Math.random() - 0.5) * 8,
+                y: fy + (Math.random() - 0.5) * 8,
+                vx: Math.cos(sp) * vel,
+                vy: Math.sin(sp) * vel,
+                life: 0.32 + Math.random() * 0.14,
+                maxLife: 0.46,
+                size: 6 + Math.random() * 5,
+                color: Math.random() < 0.45 ? "#ff595e" : Math.random() < 0.78 ? "#ff9f1c" : "#ffd166",
+              });
+            }
+          }
+        } else if (evt.type === "foam_jet") {
+          const fx = Number(evt.x) || 0;
+          const fy = Number(evt.y) || 0;
+          const fang = Number(evt.angle) || 0;
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) {
+            if (Math.random() < 0.45) audio.playExtinguisherSpray();
+            for (let k = 0; k < 4; k++) {
+              const sp = fang + (Math.random() - 0.5) * 0.42;
+              const vel = 360 + Math.random() * 240;
+              pushParticle({
+                x: fx + (Math.random() - 0.5) * 8,
+                y: fy + (Math.random() - 0.5) * 8,
+                vx: Math.cos(sp) * vel,
+                vy: Math.sin(sp) * vel,
+                life: 0.34 + Math.random() * 0.14,
+                maxLife: 0.48,
+                size: 5.5 + Math.random() * 4.5,
+                color: Math.random() < 0.72 ? "#f8f9fa" : "#caf0f8",
+              });
+            }
+          }
+        } else if (evt.type === "bomb_throw") {
+          const bx = Number(evt.x) || 0;
+          const by = Number(evt.y) || 0;
+          const tx = Number(evt.tx) || bx;
+          const ty = Number(evt.ty) || by;
+          const dur = Math.max(0.2, Number(evt.dur) || 0.45);
+          const peak = Number(evt.peak) || 1.0;
+          const fuse = evt.impactDetonate ? dur : dur + (evt.isCluster ? 0.55 : evt.isC4 ? 0.05 : 0.72);
+          thrownBombs.push({
+            isRemoteVisual: true,
+            isCluster: Boolean(evt.isCluster),
+            isC4Throw: Boolean(evt.isC4),
+            floor: evt.floor || 0,
+            x: bx,
+            y: by,
+            startX: bx,
+            startY: by,
+            targetX: tx,
+            targetY: ty,
+            vx: (tx - bx) / dur,
+            vy: (ty - by) / dur,
+            startZ: 0.55,
+            z: 0.55,
+            vz: 0,
+            arcPeak: peak,
+            flightElapsed: 0,
+            flightDur: dur,
+            landed: false,
+            impactDetonate: Boolean(evt.impactDetonate),
+            radius: 13,
+            fuse,
+            maxFuse: fuse,
+            spin: 0,
+            angVel: 11,
+          });
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) audio.playBombThrow();
+        } else if (evt.type === "rocket_fire") {
+          const rx = Number(evt.x) || 0;
+          const ry = Number(evt.y) || 0;
+          const ang = Number(evt.angle) || 0;
+          const isMango = Boolean(evt.isMango);
+          rockets.push({
+            isRemoteVisual: true,
+            owner: "remote_fx",
+            floor: evt.floor || 0,
+            x: rx,
+            y: ry,
+            angle: ang,
+            speed: isMango ? 860 : 680,
+            vx: Math.cos(ang) * (isMango ? 860 : 680),
+            vy: Math.sin(ang) * (isMango ? 860 : 680),
+            isMangoShot: isMango,
+            spin: 0,
+            life: 2.6,
+          });
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) {
+            spawnBurst(rx, ry, isMango ? "#ffe066" : "#ffbf47", 10, 1.0);
+            audio.playRpgLaunch();
+          }
+        } else if (evt.type === "blackhole_fire") {
+          const bx = Number(evt.x) || 0;
+          const by = Number(evt.y) || 0;
+          const ang = Number(evt.angle) || 0;
+          blackHoles.push({
+            owner: "remote_fx",
+            floor: evt.floor || 0,
+            x: bx,
+            y: by,
+            vx: Math.cos(ang) * 560,
+            vy: Math.sin(ang) * 560,
+            phase: "travel",
+            travelLeft: 0.46,
+            life: 2.7,
+            maxLife: 2.7,
+            radius: 360,
+            spin: 0,
+          });
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) audio.playBlackHole();
+        } else if (evt.type === "beam") {
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) {
+            toolBeams.push({
+              x1: Number(evt.x1) || 0,
+              y1: Number(evt.y1) || 0,
+              x2: Number(evt.x2) || 0,
+              y2: Number(evt.y2) || 0,
+              color: evt.color || "#4cc9f0",
+              life: 0.22,
+              maxLife: 0.22,
+            });
+            audio.playToolZap();
           }
         } else if (evt.type === "spawn" && evt.propId && Props.byId[evt.propId]) {
           if (evt.netId && props.some((pr) => pr.netId === evt.netId)) return;
