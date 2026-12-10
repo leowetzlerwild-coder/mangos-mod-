@@ -18728,7 +18728,11 @@ body.touch-mode-active .owner-admin-bar {
     audio.playSpawn();
     spawnBurst(sx, sy, burstColor, 14);
     shockwaves.push({ x: sx, y: sy, r: 10, maxR: 58, alpha: 0.7, color: burstColor });
-    showToast(`Spawned ${def.name}`);
+    showToast(
+      def.npcRole === "scp_096"
+        ? "⏳ Spawned SCP-096! Safe for 5.0s after closing the menu — look away!"
+        : `Spawned ${def.name}`
+    );
   }
 
   function clearSupportReferences(removed) {
@@ -27072,7 +27076,8 @@ body.touch-mode-active .owner-admin-bar {
     if (npc.burstCooldown > 0) npc.burstCooldown = Math.max(0, npc.burstCooldown - dt);
     if (npc.handsUpTimer > 0) npc.handsUpTimer = Math.max(0, npc.handsUpTimer - dt);
     if (npc.holdupCooldown > 0) npc.holdupCooldown = Math.max(0, npc.holdupCooldown - dt);
-    if (npc.scpSpawnWait > 0) npc.scpSpawnWait = Math.max(0, npc.scpSpawnWait - dt);
+    // Pause SCP-096's 5-second spawn grace timer while Q/other menus are open so you get the FULL 5s after closing!
+    if (!isMenuOpen() && npc.scpSpawnWait > 0) npc.scpSpawnWait = Math.max(0, npc.scpSpawnWait - dt);
     if (npc.scpWaitMsgCd > 0) npc.scpWaitMsgCd = Math.max(0, npc.scpWaitMsgCd - dt);
     // In multiplayer servers, the Host runs authoritative NPC AI so both passive & attacking NPCs stay in the exact same place on every screen!
     if (npc.syncedFromHost && mp && mp.currentServer && !mp.currentServer.isHost) return;
