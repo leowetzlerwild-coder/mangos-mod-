@@ -2642,6 +2642,49 @@ body.touch-mode-active .owner-admin-bar {
   color: #ffd700;
 }
 
+.owner-live-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(128, 237, 153, 0.55);
+  background: rgba(16, 42, 34, 0.88);
+  color: #d8f3dc;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+
+.owner-live-strip:hover {
+  filter: brightness(1.14);
+}
+
+.owner-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #52f28a;
+  flex-shrink: 0;
+}
+
+.owner-live-dot.offline {
+  background: #ffd166;
+}
+
+.title-stat-chip.owner-live {
+  border-color: rgba(128, 237, 153, 0.72);
+  background: rgba(16, 48, 36, 0.92);
+  color: #a8f5be;
+  cursor: pointer;
+}
+
+.title-stat-chip.owner-live.hidden {
+  display: none;
+}
+
 .owner-bar-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2741,6 +2784,7 @@ body.touch-mode-active .owner-admin-bar {
         <div class="title-stats-bar">
           <span id="title-coins-display" class="title-stat-chip gold">🥭 0 Coins</span>
           <span id="title-hat-display" class="title-stat-chip">🎩 Hat: None</span>
+          <button id="title-owner-live-chip" class="title-stat-chip owner-live hidden" type="button" title="Owner Live Counter — Click to see breakdown">👑 LIVE: 1 Total (1 Solo • 0 Servers)</button>
         </div>
 
         <button id="title-play-btn" class="title-play-btn" type="button">▶ PLAY SANDBOX</button>
@@ -2880,6 +2924,10 @@ body.touch-mode-active .owner-admin-bar {
       <span class="owner-bar-title">👑 OWNER ADMIN</span>
       <button id="owner-bar-collapse" class="hud-mini-btn" type="button" title="Collapse / Expand">▾</button>
     </div>
+    <button id="owner-live-players-bar" class="owner-live-strip" type="button" title="Click to refresh &amp; view live players">
+      <span id="owner-live-dot" class="owner-live-dot"></span>
+      <span id="owner-live-players-text">LIVE: 1 Total • 1 Solo • 0 Servers</span>
+    </button>
     <div id="owner-bar-grid" class="owner-bar-grid">
       <button id="admin-mango-rain" class="owner-act-btn mango" type="button">🥭 Mango Rain</button>
       <button id="admin-coins" class="owner-act-btn gold" type="button">💰 +500 Coins</button>
@@ -12359,6 +12407,7 @@ body.touch-mode-active .owner-admin-bar {
   const TOPIC_PREFIX = "mangosmod_live_v1";
   const SERVER_TTL_MS = 9500;
   const PLAYER_TTL_MS = 6500;
+  const PRESENCE_TTL_MS = 14000;
 
   const encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
   const decoder = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
@@ -12536,9 +12585,19 @@ body.touch-mode-active .owner-admin-bar {
       this.currentServer = null; // { id, name, isHost, hostId, mapId, maxPlayers }
       // Remote players in currentServer: playerId -> { id, name, color, x, y, tx, ty, z, tz, angle, tangle, hat, weapon, mapId, floor, dance, driving, hp, updatedAt, chatText, chatTimer }
       this.remotePlayers = new Map();
+      // Global live player presence (populated ONLY when Owner Mode enables watching!)
+      this.livePlayers = new Map();
+      this.watchingPresence = false;
 
       this.hostBeatTimer = null;
       this.pruneTimer = setInterval(() => this.pruneStale(), 1500);
+      this.presenceTimer = setInterval(() => this.publishPresence(), 4800);
+      if (typeof window !== "undefined") {
+        window.addEventListener("pagehide", () => this.publishPresenceBye());
+        window.addEventListener("beforeunload", () => this.publishPresenceBye());
+      }
+      // Quietly connect in background so solo & server players both report lightweight live presence!
+      setTimeout(() => this.connect(), 350);
     }
 
     loadSavedName() {
@@ -12602,7 +12661,13 @@ body.touch-mode-active .owner-admin-bar {
                 this.notifyStatus();
                 this.subscribe(`${TOPIC_PREFIX}/servers/+`);
                 this.subscribe(`${TOPIC_PREFIX}/ping_hosts`);
+                this.subscribe(`${TOPIC_PREFIX}/ping_presence`);
                 this.publish(`${TOPIC_PREFIX}/ping_hosts`, { sender: this.clientId });
+                if (this.watchingPresence) {
+                  this.subscribe(`${TOPIC_PREFIX}/presence/+`);
+                  this.publish(`${TOPIC_PREFIX}/ping_presence`, { sender: this.clientId });
+                }
+                this.publishPresence();
                 if (this.currentServer) {
                   this.subscribe(`${TOPIC_PREFIX}/room/${this.currentServer.id}/#`);
                   this.sendRoomEvent({ type: "join", id: this.clientId, name: this.nickname });
@@ -12641,10 +12706,8 @@ body.touch-mode-active .owner-admin-bar {
           this.notifyStatus();
           if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
           this.reconnectTimer = setTimeout(() => {
-            if (this.currentServer || (this.cb.isBrowserOpen && this.cb.isBrowserOpen())) {
-              this.connect();
-            }
-          }, 2600);
+            this.connect();
+          }, 3600);
         };
       } catch (_) {
         this.connecting = false;
@@ -12694,6 +12757,35 @@ body.touch-mode-active .owner-admin-bar {
       if (topic === `${TOPIC_PREFIX}/ping_hosts`) {
         if (this.currentServer && this.currentServer.isHost) {
           this.publishHostHeartbeat();
+        }
+        return;
+      }
+
+      if (topic === `${TOPIC_PREFIX}/ping_presence`) {
+        setTimeout(() => this.publishPresence(), Math.floor(Math.random() * 220));
+        return;
+      }
+
+      const presencePrefix = `${TOPIC_PREFIX}/presence/`;
+      if (topic.startsWith(presencePrefix)) {
+        if (!this.watchingPresence) return;
+        const pid = data.id || topic.slice(presencePrefix.length);
+        if (!pid || pid === this.clientId) return;
+        if (data.bye) {
+          if (this.livePlayers.delete(pid) && this.cb.onPresenceChange) {
+            this.cb.onPresenceChange();
+          }
+        } else {
+          this.livePlayers.set(pid, {
+            id: pid,
+            name: String(data.name || "Player").slice(0, 18),
+            mode: data.mode === "server" ? "server" : "solo",
+            mapId: String(data.mapId || "flatgrass").slice(0, 24),
+            mapName: String(data.mapName || "Flatgrass").slice(0, 28),
+            serverName: String(data.serverName || "").slice(0, 28),
+            updatedAt: Date.now(),
+          });
+          if (this.cb.onPresenceChange) this.cb.onPresenceChange();
         }
         return;
       }
@@ -12831,6 +12923,7 @@ body.touch-mode-active .owner-admin-bar {
       this.publishHostHeartbeat();
       if (this.hostBeatTimer) clearInterval(this.hostBeatTimer);
       this.hostBeatTimer = setInterval(() => this.publishHostHeartbeat(), 2400);
+      this.publishPresence();
       this.notifyStatus();
       return this.currentServer;
     }
@@ -12880,6 +12973,7 @@ body.touch-mode-active .owner-admin-bar {
           this.sendRoomEvent({ type: "request_sync", id: this.clientId });
         }
       }, 900);
+      this.publishPresence();
       this.notifyStatus();
       return this.currentServer;
     }
@@ -12901,6 +12995,7 @@ body.touch-mode-active .owner-admin-bar {
       this.unsubscribe(`${TOPIC_PREFIX}/room/${srv.id}/#`);
       this.currentServer = null;
       this.remotePlayers.clear();
+      this.publishPresence();
       this.notifyStatus();
       if (this.cb.onServerListChanged) this.cb.onServerListChanged();
       if (!silent && this.cb.onLeftServer) this.cb.onLeftServer(srv.name);
@@ -12991,9 +13086,93 @@ body.touch-mode-active .owner-admin-bar {
       return Array.from(this.servers.values()).sort((a, b) => b.playerCount - a.playerCount || b.updatedAt - a.updatedAt);
     }
 
+    setOwnerPresenceWatch(enabled) {
+      const next = Boolean(enabled);
+      if (this.watchingPresence === next) {
+        if (next) {
+          this.connect();
+          this.publish(`${TOPIC_PREFIX}/ping_presence`, { sender: this.clientId });
+          if (this.cb.onPresenceChange) this.cb.onPresenceChange();
+        }
+        return;
+      }
+      this.watchingPresence = next;
+      if (next) {
+        this.connect();
+        this.subscribe(`${TOPIC_PREFIX}/presence/+`);
+        this.publish(`${TOPIC_PREFIX}/ping_presence`, { sender: this.clientId });
+        this.publishPresence();
+      } else {
+        this.unsubscribe(`${TOPIC_PREFIX}/presence/+`);
+        this.livePlayers.clear();
+      }
+      if (this.cb.onPresenceChange) this.cb.onPresenceChange();
+    }
+
+    publishPresence() {
+      const info = this.cb.getPresenceInfo ? this.cb.getPresenceInfo() : {};
+      const mode = this.currentServer ? "server" : "solo";
+      this.publish(`${TOPIC_PREFIX}/presence/${this.clientId}`, {
+        sender: this.clientId,
+        id: this.clientId,
+        name: this.nickname,
+        mode,
+        mapId: info.mapId || "flatgrass",
+        mapName: info.mapName || "Flatgrass",
+        serverName: this.currentServer ? this.currentServer.name : "",
+      });
+      if (this.watchingPresence && this.cb.onPresenceChange) {
+        this.cb.onPresenceChange();
+      }
+    }
+
+    publishPresenceBye() {
+      this.publish(`${TOPIC_PREFIX}/presence/${this.clientId}`, {
+        sender: this.clientId,
+        id: this.clientId,
+        bye: true,
+      });
+    }
+
+    getLiveStats() {
+      const now = Date.now();
+      for (const [pid, entry] of this.livePlayers.entries()) {
+        if (now - entry.updatedAt > PRESENCE_TTL_MS) {
+          this.livePlayers.delete(pid);
+        }
+      }
+      const info = this.cb.getPresenceInfo ? this.cb.getPresenceInfo() : {};
+      const selfMode = this.currentServer ? "server" : "solo";
+      let solo = selfMode === "solo" ? 1 : 0;
+      let inServers = selfMode === "server" ? 1 : 0;
+      const players = [
+        {
+          id: this.clientId,
+          name: this.nickname,
+          mode: selfMode,
+          mapName: info.mapName || "Flatgrass",
+          serverName: this.currentServer ? this.currentServer.name : "",
+          isSelf: true,
+        },
+      ];
+      for (const entry of this.livePlayers.values()) {
+        if (entry.mode === "server") inServers++;
+        else solo++;
+        players.push(entry);
+      }
+      return {
+        total: solo + inServers,
+        solo,
+        inServers,
+        connected: this.connected,
+        players,
+      };
+    }
+
     pruneStale() {
       const now = Date.now();
       let srvChanged = false;
+      let presenceChanged = false;
       for (const [id, srv] of this.servers.entries()) {
         if (this.currentServer && this.currentServer.isHost && this.currentServer.id === id) continue;
         if (now - srv.updatedAt > SERVER_TTL_MS) {
@@ -13007,7 +13186,14 @@ body.touch-mode-active .owner-admin-bar {
           if (this.cb.onPlayerLeft) this.cb.onPlayerLeft(rp);
         }
       }
+      for (const [pid, entry] of this.livePlayers.entries()) {
+        if (now - entry.updatedAt > PRESENCE_TTL_MS) {
+          this.livePlayers.delete(pid);
+          presenceChanged = true;
+        }
+      }
       if (srvChanged && this.cb.onServerListChanged) this.cb.onServerListChanged();
+      if (presenceChanged && this.cb.onPresenceChange) this.cb.onPresenceChange();
     }
 
     notifyStatus() {
@@ -13150,6 +13336,10 @@ body.touch-mode-active .owner-admin-bar {
   const ownerAdminBarEl = document.getElementById("owner-admin-bar");
   const ownerBarCollapseBtn = document.getElementById("owner-bar-collapse");
   const ownerBarGridEl = document.getElementById("owner-bar-grid");
+  const ownerLivePlayersBarEl = document.getElementById("owner-live-players-bar");
+  const ownerLivePlayersTextEl = document.getElementById("owner-live-players-text");
+  const ownerLiveDotEl = document.getElementById("owner-live-dot");
+  const titleOwnerLiveChipEl = document.getElementById("title-owner-live-chip");
   const adminMangoRainBtn = document.getElementById("admin-mango-rain");
   const adminCoinsBtn = document.getElementById("admin-coins");
   const adminGodBtn = document.getElementById("admin-god");
@@ -18148,6 +18338,9 @@ body.touch-mode-active .owner-admin-bar {
     renderWorldsPanel();
     if (!fromRemote && typeof mp !== "undefined" && mp && mp.currentServer && mp.currentServer.isHost) {
       mp.broadcastHostMap(presetId, getCurrentPreset().name);
+    }
+    if (typeof mp !== "undefined" && mp && mp.publishPresence) {
+      mp.publishPresence();
     }
     audio.playSpawn();
     showToast(
@@ -23174,6 +23367,41 @@ body.touch-mode-active .owner-admin-bar {
     }
   }
 
+  function updateOwnerLivePlayersUi() {
+    if (titleOwnerLiveChipEl) {
+      titleOwnerLiveChipEl.classList.toggle("hidden", !isOwnerMode);
+    }
+    if (!isOwnerMode || !mp || typeof mp.getLiveStats !== "function") return;
+    const st = mp.getLiveStats();
+    const srvWord = st.inServers === 1 ? "Server" : "Servers";
+    if (ownerLivePlayersTextEl) {
+      ownerLivePlayersTextEl.textContent = `LIVE: ${st.total} Total • ${st.solo} Solo • ${st.inServers} ${srvWord}`;
+    }
+    if (ownerLiveDotEl) {
+      ownerLiveDotEl.classList.toggle("offline", !st.connected);
+    }
+    if (titleOwnerLiveChipEl) {
+      titleOwnerLiveChipEl.textContent = `👑 LIVE: ${st.total} Total (${st.solo} Solo • ${st.inServers} ${srvWord})`;
+    }
+  }
+
+  function showOwnerLiveBreakdown() {
+    if (!isOwnerMode || !mp || typeof mp.getLiveStats !== "function") return;
+    if (mp.setOwnerPresenceWatch) mp.setOwnerPresenceWatch(true);
+    const st = mp.getLiveStats();
+    const mapCounts = {};
+    for (let i = 0; i < st.players.length; i++) {
+      const m = st.players[i].mapName || "Flatgrass";
+      mapCounts[m] = (mapCounts[m] || 0) + 1;
+    }
+    const mapSummary = Object.entries(mapCounts)
+      .map(([m, c]) => `${m} (${c})`)
+      .slice(0, 4)
+      .join(", ");
+    showToast(`👑 LIVE PLAYERS (${st.total}): ${st.solo} Solo • ${st.inServers} in Servers${mapSummary ? " — " + mapSummary : ""}`);
+    updateOwnerLivePlayersUi();
+  }
+
   function syncOwnerAdminUi() {
     if (ownerAdminBarEl) {
       const showBar = isOwnerMode && !titleScreenOpen && !scpDeathState.active;
@@ -23186,6 +23414,10 @@ body.touch-mode-active .owner-admin-bar {
     if (ownerCodeLockBtn) {
       ownerCodeLockBtn.classList.toggle("hidden", !isOwnerMode);
     }
+    if (typeof mp !== "undefined" && mp && typeof mp.setOwnerPresenceWatch === "function") {
+      mp.setOwnerPresenceWatch(isOwnerMode);
+    }
+    updateOwnerLivePlayersUi();
   }
 
   function openOwnerCodeModal() {
@@ -32817,7 +33049,12 @@ body.touch-mode-active .owner-admin-bar {
     mp = new window.MangoMultiplayer({
       isBrowserOpen: () => Boolean(input.serversMenuOpen),
       getHostMapInfo: () => ({ mapId: currentPresetId, mapName: getCurrentPreset().name }),
-      onStatusChange: () => updateMpUi(),
+      getPresenceInfo: () => ({ mapId: currentPresetId, mapName: getCurrentPreset().name, inTitle: titleScreenOpen }),
+      onPresenceChange: () => updateOwnerLivePlayersUi(),
+      onStatusChange: () => {
+        updateMpUi();
+        updateOwnerLivePlayersUi();
+      },
       onServerListChanged: () => renderServersList(),
       onPlayerJoined: (rp) => {
         updateMpUi();
@@ -33705,6 +33942,20 @@ body.touch-mode-active .owner-admin-bar {
     ownerBarCollapseBtn.addEventListener("click", () => {
       const hidden = ownerBarGridEl.classList.toggle("hidden");
       ownerBarCollapseBtn.textContent = hidden ? "▴" : "▾";
+    });
+  }
+  if (ownerLivePlayersBarEl) {
+    ownerLivePlayersBarEl.addEventListener("click", () => {
+      audio.ensureContext();
+      audio.playPickup();
+      showOwnerLiveBreakdown();
+    });
+  }
+  if (titleOwnerLiveChipEl) {
+    titleOwnerLiveChipEl.addEventListener("click", () => {
+      audio.ensureContext();
+      audio.playPickup();
+      showOwnerLiveBreakdown();
     });
   }
   if (adminMangoRainBtn) {
