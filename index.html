@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Mango's Mod</title>
   <style>
 :root {
@@ -39,6 +40,8 @@ html, body {
   width: 100vw;
   height: 100vh;
   cursor: crosshair;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .hud-panel {
@@ -2267,6 +2270,225 @@ kbd {
   background: rgba(15, 20, 28, 0.96);
 }
 
+/* iPad / Tablet Multi-Touch Controls */
+body.touch-mode-active #hud-top-right {
+  display: none;
+}
+
+body.touch-mode-active #mp-chat {
+  bottom: 222px;
+  left: 16px;
+}
+
+body.touch-mode-active #hud-bottom {
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-controls.hidden {
+  display: none;
+}
+
+.touch-top-bar {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+  max-width: 340px;
+  pointer-events: auto;
+}
+
+.tc-chip {
+  background: rgba(18, 24, 34, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 9px 13px;
+  border-radius: 12px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.tc-chip.accent {
+  background: rgba(255, 159, 28, 0.28);
+  border-color: rgba(255, 191, 71, 0.78);
+  color: #fff3b0;
+}
+
+.tc-chip.cyan {
+  background: rgba(76, 201, 240, 0.24);
+  border-color: rgba(76, 201, 240, 0.72);
+  color: #caf0f8;
+}
+
+.tc-chip.gold {
+  background: rgba(247, 37, 133, 0.24);
+  border-color: rgba(255, 209, 102, 0.72);
+  color: #ffe066;
+}
+
+.tc-chip:active,
+.tc-chip.pressed {
+  transform: scale(0.93);
+  filter: brightness(1.18);
+}
+
+.tc-stick-zone {
+  position: fixed;
+  left: max(22px, env(safe-area-inset-left));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: 158px;
+  height: 176px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.tc-stick-base {
+  position: relative;
+  width: 142px;
+  height: 142px;
+  border-radius: 50%;
+  background: rgba(16, 22, 32, 0.56);
+  border: 2.5px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.1s;
+}
+
+.tc-stick-base.sprinting {
+  border-color: #ff9f1c;
+  background: rgba(255, 159, 28, 0.18);
+}
+
+.tc-stick-knob {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd166 0%, #ff9f1c 65%, #e85d04 100%);
+  border: 2.5px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transform: translate(0px, 0px);
+  pointer-events: none;
+}
+
+.tc-stick-hint {
+  margin-top: 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: rgba(241, 245, 249, 0.75);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.tc-action-cluster {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: 210px;
+  height: 210px;
+  pointer-events: none;
+}
+
+.tc-btn {
+  position: absolute;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+  border: 2.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.tc-btn span {
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  font-weight: 900;
+}
+
+.tc-btn:active,
+.tc-btn.pressed {
+  transform: scale(0.9);
+  filter: brightness(1.22);
+}
+
+.tc-big {
+  width: 84px;
+  height: 84px;
+  right: 4px;
+  bottom: 6px;
+  font-size: 24px;
+}
+
+.tc-btn.fire {
+  background: rgba(232, 93, 4, 0.82);
+  border-color: #ffd166;
+}
+
+.tc-med {
+  width: 64px;
+  height: 64px;
+  font-size: 18px;
+}
+
+.tc-btn.cyan {
+  right: 98px;
+  bottom: 12px;
+  background: rgba(0, 150, 199, 0.8);
+  border-color: #90e0ef;
+}
+
+.tc-btn.blue {
+  right: 12px;
+  bottom: 100px;
+  background: rgba(67, 97, 238, 0.8);
+  border-color: #a5b4fc;
+}
+
+.tc-btn.green {
+  right: 88px;
+  bottom: 88px;
+  background: rgba(45, 106, 79, 0.86);
+  border-color: #80ed99;
+}
+
+.tc-mini {
+  width: 54px;
+  height: 54px;
+  right: 150px;
+  bottom: 62px;
+  font-size: 16px;
+}
+
+.tc-btn.purple {
+  background: rgba(114, 9, 183, 0.82);
+  border-color: #e0aaff;
+}
+
 @media (max-width: 700px) {
   #hud-top-right {
     display: none;
@@ -2293,7 +2515,7 @@ kbd {
 
         <div class="title-update-banner">
           <span class="update-pill-tag">LATEST UPDATE</span>
-          <span id="title-update-name" class="update-pill-name">The Multiplayer Servers Update</span>
+          <span id="title-update-name" class="update-pill-name">The iPad &amp; Multiplayer Update</span>
         </div>
 
         <div class="title-stats-bar">
@@ -2394,6 +2616,34 @@ kbd {
   </div>
 
   <!-- Bottom-center status & equipped hotbar -->
+  <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
+    <!-- Top-right quick sandbox buttons (replaces keyboard legend on iPad/Touch) -->
+    <div class="touch-top-bar">
+      <button id="tc-spawn" class="tc-chip accent" type="button">📦 Spawn</button>
+      <button id="tc-tools" class="tc-chip cyan" type="button">🔧 Tools</button>
+      <button id="tc-drop" class="tc-chip" type="button">⬇️ Drop</button>
+      <button id="tc-undo" class="tc-chip" type="button">↩️ Undo</button>
+      <button id="tc-taunt" class="tc-chip gold" type="button">📯 Taunt</button>
+    </div>
+
+    <!-- Left thumbstick for 360° movement + outer-ring auto-sprint -->
+    <div id="tc-stick-zone" class="tc-stick-zone">
+      <div id="tc-stick-base" class="tc-stick-base">
+        <div id="tc-stick-knob" class="tc-stick-knob"></div>
+      </div>
+      <div class="tc-stick-hint">MOVE • PUSH FAR TO SPRINT</div>
+    </div>
+
+    <!-- Right thumb ergonomic action buttons -->
+    <div class="tc-action-cluster">
+      <button id="tc-thruster" class="tc-btn tc-mini purple" type="button">🚀<span>ROCKET</span></button>
+      <button id="tc-use" class="tc-btn tc-med green" type="button">✋<span>USE</span></button>
+      <button id="tc-jump" class="tc-btn tc-med blue" type="button">⬆️<span>JUMP</span></button>
+      <button id="tc-alt" class="tc-btn tc-med cyan" type="button">💥<span>ALT</span></button>
+      <button id="tc-fire" class="tc-btn tc-big fire" type="button">🔥<span>FIRE</span></button>
+    </div>
+  </div>
+
   <div id="mp-chat" class="mp-chat hidden">
     <div id="mp-chat-log" class="mp-chat-log"></div>
     <form id="mp-chat-form" class="mp-chat-form">
@@ -2553,6 +2803,13 @@ kbd {
             <div class="setting-desc">Darken the map and turn on your aimed flashlight (Hotkey: N)</div>
           </div>
           <button id="setting-night" class="setting-toggle-btn" type="button">OFF</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-name">📱 iPad / Touch Controls</div>
+            <div class="setting-desc">Auto-detects iPads &amp; tablets, or force ON / OFF anytime</div>
+          </div>
+          <button id="setting-touch-mode" class="setting-toggle-btn on" type="button">AUTO</button>
         </div>
       </div>
     </div>
@@ -12032,6 +12289,21 @@ kbd {
   const settingSoundBtn = document.getElementById("setting-sound");
   const settingLowgravBtn = document.getElementById("setting-lowgrav");
   const settingNightBtn = document.getElementById("setting-night");
+  const settingTouchModeBtn = document.getElementById("setting-touch-mode");
+  const touchControlsEl = document.getElementById("touch-controls");
+  const tcStickZoneEl = document.getElementById("tc-stick-zone");
+  const tcStickBaseEl = document.getElementById("tc-stick-base");
+  const tcStickKnobEl = document.getElementById("tc-stick-knob");
+  const tcFireBtn = document.getElementById("tc-fire");
+  const tcAltBtn = document.getElementById("tc-alt");
+  const tcJumpBtn = document.getElementById("tc-jump");
+  const tcUseBtn = document.getElementById("tc-use");
+  const tcThrusterBtn = document.getElementById("tc-thruster");
+  const tcSpawnBtn = document.getElementById("tc-spawn");
+  const tcToolsBtn = document.getElementById("tc-tools");
+  const tcDropBtn = document.getElementById("tc-drop");
+  const tcUndoBtn = document.getElementById("tc-undo");
+  const tcTauntBtn = document.getElementById("tc-taunt");
   const titleMenuBtn = document.getElementById("title-menu-btn");
   const titleServersBtn = document.getElementById("title-servers-btn");
   const titleSettingsBtn = document.getElementById("title-settings-btn");
@@ -12090,13 +12362,35 @@ kbd {
   const SETTINGS_STORAGE_KEY = "mangos_mod_settings_v1";
   const gameSettings = {
     crateDropsEnabled: true,
+    touchControlsMode: "auto", // "auto" | "on" | "off"
   };
+  const detectedTouchDevice =
+    /iPad|iPhone|iPod|Android|Tablet/i.test(navigator.userAgent || "") ||
+    (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1) ||
+    (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
+  const touchInput = {
+    moveX: 0,
+    moveY: 0,
+    sprint: false,
+    thruster: false,
+    stickTouchId: null,
+    aimTouchId: null,
+    manualAimTimer: 0,
+  };
+  function isTouchControlsEnabled() {
+    if (gameSettings.touchControlsMode === "on") return true;
+    if (gameSettings.touchControlsMode === "off") return false;
+    return detectedTouchDevice;
+  }
   try {
     const rawSettings = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (rawSettings) {
       const parsed = JSON.parse(rawSettings);
       if (typeof parsed.crateDropsEnabled === "boolean") {
         gameSettings.crateDropsEnabled = parsed.crateDropsEnabled;
+      }
+      if (parsed.touchControlsMode === "auto" || parsed.touchControlsMode === "on" || parsed.touchControlsMode === "off") {
+        gameSettings.touchControlsMode = parsed.touchControlsMode;
       }
     }
   } catch (_) {}
@@ -12105,7 +12399,7 @@ kbd {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(gameSettings));
     } catch (_) {}
   }
-  const LATEST_UPDATE_NAME = "The Multiplayer Servers Update";
+  const LATEST_UPDATE_NAME = "The iPad & Multiplayer Update";
   let lastStatusText = "";
   let lastStatusClass = "";
   let lastHpShown = -1;
@@ -20281,7 +20575,7 @@ kbd {
   }
 
   function isSprinting() {
-    return input.keys.has("ShiftLeft") || input.keys.has("ShiftRight");
+    return input.keys.has("ShiftLeft") || input.keys.has("ShiftRight") || touchInput.sprint;
   }
 
   function tryJump() {
@@ -20898,6 +21192,21 @@ kbd {
       settingNightBtn.textContent = on ? "ON" : "OFF";
       settingNightBtn.classList.toggle("on", on);
     }
+    if (settingTouchModeBtn) {
+      const mode = gameSettings.touchControlsMode;
+      settingTouchModeBtn.textContent = mode === "auto" ? (detectedTouchDevice ? "AUTO (ON)" : "AUTO") : mode.toUpperCase();
+      settingTouchModeBtn.classList.toggle("on", isTouchControlsEnabled());
+    }
+  }
+
+  function syncTouchControlsVisibility() {
+    const enabled = isTouchControlsEnabled();
+    document.body.classList.toggle("touch-mode-active", enabled);
+    if (touchControlsEl) {
+      const showNow = enabled && !isMenuOpen();
+      touchControlsEl.classList.toggle("hidden", !showNow);
+      touchControlsEl.setAttribute("aria-hidden", showNow ? "false" : "true");
+    }
   }
 
   function openSettingsMenu() {
@@ -20960,6 +21269,7 @@ kbd {
     if ((qOpen || fOpen || bwOpen || spOpen || setOpen || srvOpen) && heldProp) {
       releaseHeldProp(false);
     }
+    syncTouchControlsVisibility();
   }
 
   spawnTabsEl.addEventListener("click", (e) => {
@@ -21401,26 +21711,21 @@ kbd {
     input.mouseScreenY = e.clientY - rect.top;
   });
 
-  canvas.addEventListener("mousedown", (e) => {
-    canvas.focus();
+  function handleCanvasAction(button) {
     if (isMenuOpen() || player.drivingKart) return;
     audio.ensureContext();
-
-    const rect = canvas.getBoundingClientRect();
-    input.mouseScreenX = e.clientX - rect.left;
-    input.mouseScreenY = e.clientY - rect.top;
     updateMouseWorld();
     updateHoverTarget();
 
     const active = getActiveItem();
 
     if (active.id === "toolgun") {
-      if (e.button === 0) useToolGun(false);
-      else if (e.button === 2) useToolGun(true);
+      if (button === 0) useToolGun(false);
+      else if (button === 2) useToolGun(true);
       return;
     }
 
-    if (e.button === 0) {
+    if (button === 0) {
       input.lmbDown = true;
 
       if (active.id === "gravgun") {
@@ -21448,7 +21753,7 @@ kbd {
         fireActiveWeapon(false);
       }
     } else if (
-      e.button === 2 &&
+      button === 2 &&
       (active.id === "throw_bomb" ||
         active.id === "c4_detonator" ||
         active.id === "c4_pack" ||
@@ -21469,7 +21774,7 @@ kbd {
         active.id === "sheep_ray")
     ) {
       fireActiveWeapon(true);
-    } else if (e.button === 2 && active.id === "gravgun") {
+    } else if (button === 2 && active.id === "gravgun") {
       const target = heldProp || (hoveredInRange ? hoveredProp : null);
       if (target) {
         if (target.frozen) {
@@ -21498,6 +21803,15 @@ kbd {
         audio.playPunt();
       }
     }
+  }
+
+  canvas.addEventListener("mousedown", (e) => {
+    canvas.focus();
+    if (isMenuOpen() || player.drivingKart) return;
+    const rect = canvas.getBoundingClientRect();
+    input.mouseScreenX = e.clientX - rect.left;
+    input.mouseScreenY = e.clientY - rect.top;
+    handleCanvasAction(e.button);
   });
 
   window.addEventListener("mouseup", (e) => {
@@ -24701,7 +25015,7 @@ kbd {
 
     const preset = getCurrentPreset();
     const gravityZ = BASE_GRAVITY_Z * preset.gravityScale * (lowGravMode ? 0.25 : 1);
-    const thrustersActive = input.keys.has("KeyT") && !isMenuOpen();
+    const thrustersActive = (input.keys.has("KeyT") || touchInput.thruster) && !isMenuOpen();
 
     if (lowGravMode && Math.random() < 0.28) {
       pushParticle({
@@ -24800,7 +25114,20 @@ kbd {
       if (input.keys.has("KeyS") || input.keys.has("ArrowDown")) moveY += 1;
       if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) moveX -= 1;
       if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) moveX += 1;
+      if (Math.abs(touchInput.moveX) > 0.06 || Math.abs(touchInput.moveY) > 0.06) {
+        moveX += touchInput.moveX;
+        moveY += touchInput.moveY;
+        if (touchInput.manualAimTimer <= 0 && !player.drivingKart) {
+          const z = camera.zoom || 1;
+          const pScrX = (player.x - camera.x) * z + viewW / 2;
+          const pScrY = (player.y - camera.y) * z + viewH / 2;
+          const tAng = Math.atan2(touchInput.moveY, touchInput.moveX);
+          input.mouseScreenX = pScrX + Math.cos(tAng) * 145;
+          input.mouseScreenY = pScrY + Math.sin(tAng) * 145;
+        }
+      }
     }
+    if (touchInput.manualAimTimer > 0) touchInput.manualAimTimer = Math.max(0, touchInput.manualAimTimer - dt);
 
     if (player.drivingKart) {
       const kart = player.drivingKart;
@@ -28274,6 +28601,7 @@ kbd {
     syncTitleScreenMeta();
     renderTitleDrawer();
     if (typeof updateMpUi === "function") updateMpUi();
+    syncTouchControlsVisibility();
   }
 
   function closeTitleScreenAndPlay(mapId = selectedTitleMapId, openShopHats = false) {
@@ -28281,6 +28609,7 @@ kbd {
     titleScreenOpen = false;
     titleScreenEl.classList.add("hidden");
     if (typeof updateMpUi === "function") updateMpUi();
+    syncTouchControlsVisibility();
     if (mapId && mapId !== currentPresetId) {
       setWorldPreset(mapId);
     } else {
@@ -28366,6 +28695,25 @@ kbd {
     settingNightBtn.addEventListener("click", () => {
       toggleNightMode();
       renderSettingsUi();
+    });
+  }
+  if (settingTouchModeBtn) {
+    settingTouchModeBtn.addEventListener("click", () => {
+      const order = ["auto", "on", "off"];
+      const next = order[(order.indexOf(gameSettings.touchControlsMode) + 1) % order.length];
+      gameSettings.touchControlsMode = next;
+      saveGameSettings();
+      renderSettingsUi();
+      syncTouchControlsVisibility();
+      audio.ensureContext();
+      audio.playPickup();
+      showToast(
+        next === "on"
+          ? "📱 iPad / Touch Controls forced ON!"
+          : next === "off"
+            ? "💻 iPad / Touch Controls turned OFF"
+            : `📱 iPad / Touch Controls set to AUTO (${detectedTouchDevice ? "Touch Detected" : "Desktop"})`
+      );
     });
   }
   if (titleMenuBtn) titleMenuBtn.addEventListener("click", () => openTitleScreen());
@@ -29122,7 +29470,207 @@ kbd {
     if (mp) mp.leaveServer(true);
   });
 
+  // --- iPad / Tablet Multi-Touch Controller (PointerEvents for true multi-touch!) ---
+  if (tcStickZoneEl && tcStickBaseEl && tcStickKnobEl) {
+    const MAX_STICK_R = 48;
+    const resetStick = () => {
+      touchInput.stickTouchId = null;
+      touchInput.moveX = 0;
+      touchInput.moveY = 0;
+      touchInput.sprint = false;
+      tcStickKnobEl.style.transform = "translate(0px, 0px)";
+      tcStickBaseEl.classList.remove("sprinting");
+    };
+    const updateStickFromEvent = (e) => {
+      const rect = tcStickBaseEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > MAX_STICK_R) {
+        dx = (dx / dist) * MAX_STICK_R;
+        dy = (dy / dist) * MAX_STICK_R;
+      }
+      tcStickKnobEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      const norm = Math.min(1, dist / MAX_STICK_R);
+      if (norm < 0.14) {
+        touchInput.moveX = 0;
+        touchInput.moveY = 0;
+        touchInput.sprint = false;
+      } else {
+        touchInput.moveX = dx / MAX_STICK_R;
+        touchInput.moveY = dy / MAX_STICK_R;
+        touchInput.sprint = norm >= 0.82;
+      }
+      tcStickBaseEl.classList.toggle("sprinting", touchInput.sprint);
+    };
+    tcStickZoneEl.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      audio.ensureContext();
+      if (touchInput.stickTouchId !== null) return;
+      touchInput.stickTouchId = e.pointerId;
+      try { tcStickZoneEl.setPointerCapture(e.pointerId); } catch (_) {}
+      updateStickFromEvent(e);
+    });
+    tcStickZoneEl.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== touchInput.stickTouchId) return;
+      e.preventDefault();
+      updateStickFromEvent(e);
+    });
+    tcStickZoneEl.addEventListener("pointerup", (e) => {
+      if (e.pointerId === touchInput.stickTouchId) resetStick();
+    });
+    tcStickZoneEl.addEventListener("pointercancel", (e) => {
+      if (e.pointerId === touchInput.stickTouchId) resetStick();
+    });
+  }
+
+  // Touching/dragging directly on the open canvas aims your character & Gravity Gun cursor!
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch") return;
+    audio.ensureContext();
+    if (isMenuOpen()) return;
+    touchInput.aimTouchId = e.pointerId;
+    touchInput.manualAimTimer = 2.4;
+    const rect = canvas.getBoundingClientRect();
+    input.mouseScreenX = e.clientX - rect.left;
+    input.mouseScreenY = e.clientY - rect.top;
+    updateMouseWorld();
+    updateHoverTarget();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "touch" || e.pointerId !== touchInput.aimTouchId) return;
+    if (isMenuOpen()) return;
+    touchInput.manualAimTimer = 2.4;
+    const rect = canvas.getBoundingClientRect();
+    input.mouseScreenX = e.clientX - rect.left;
+    input.mouseScreenY = e.clientY - rect.top;
+    updateMouseWorld();
+    updateHoverTarget();
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (e.pointerId === touchInput.aimTouchId) touchInput.aimTouchId = null;
+  });
+  canvas.addEventListener("pointercancel", (e) => {
+    if (e.pointerId === touchInput.aimTouchId) touchInput.aimTouchId = null;
+  });
+
+  function bindTouchHoldBtn(btn, onDown, onUp) {
+    if (!btn) return;
+    let activePid = null;
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensureContext();
+      if (activePid !== null) return;
+      activePid = e.pointerId;
+      btn.classList.add("pressed");
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      if (onDown) onDown();
+    });
+    const end = (e) => {
+      if (e.pointerId !== activePid) return;
+      activePid = null;
+      btn.classList.remove("pressed");
+      if (onUp) onUp();
+    };
+    btn.addEventListener("pointerup", end);
+    btn.addEventListener("pointercancel", end);
+  }
+
+  bindTouchHoldBtn(
+    tcFireBtn,
+    () => handleCanvasAction(0),
+    () => {
+      input.lmbDown = false;
+      if (heldProp) releaseHeldProp(true);
+    }
+  );
+  bindTouchHoldBtn(tcAltBtn, () => handleCanvasAction(2), null);
+  bindTouchHoldBtn(tcJumpBtn, () => tryJump(), null);
+  bindTouchHoldBtn(
+    tcUseBtn,
+    () => {
+      input.keys.add("KeyE");
+      if (input.spawnerMenuOpen) {
+        input.spawnerMenuOpen = false;
+        activeSpawnBlock = null;
+        syncMenuVisibility();
+      } else if (!isMenuOpen()) {
+        tryInteract();
+      }
+    },
+    () => {
+      input.keys.delete("KeyE");
+    }
+  );
+  bindTouchHoldBtn(
+    tcThrusterBtn,
+    () => { touchInput.thruster = true; },
+    () => { touchInput.thruster = false; }
+  );
+
+  if (tcSpawnBtn) {
+    tcSpawnBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensureContext();
+      input.toolMenuOpen = false;
+      input.brainwashMenuOpen = false;
+      input.spawnerMenuOpen = false;
+      input.settingsMenuOpen = false;
+      input.serversMenuOpen = false;
+      input.spawnMenuOpen = !input.spawnMenuOpen;
+      if (input.spawnMenuOpen) renderSpawnGrid();
+      syncMenuVisibility();
+    });
+  }
+  if (tcToolsBtn) {
+    tcToolsBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensureContext();
+      input.spawnMenuOpen = false;
+      input.brainwashMenuOpen = false;
+      input.spawnerMenuOpen = false;
+      input.settingsMenuOpen = false;
+      input.serversMenuOpen = false;
+      input.toolMenuOpen = !input.toolMenuOpen;
+      if (input.toolMenuOpen) {
+        selectSlot(1);
+        renderToolGrid();
+      }
+      syncMenuVisibility();
+    });
+  }
+  if (tcDropBtn) {
+    tcDropBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensureContext();
+      if (!isMenuOpen()) dropActiveWeapon();
+    });
+  }
+  if (tcUndoBtn) {
+    tcUndoBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensureContext();
+      undoLastProp();
+    });
+  }
+  if (tcTauntBtn) {
+    tcTauntBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensureContext();
+      if (!isMenuOpen()) triggerAirhornDance();
+    });
+  }
+
   loadShopState();
+  syncTouchControlsVisibility();
   syncDynamicWallsFromPreset(currentPresetId);
   updatePlayerHpHud();
   renderHotbar();
