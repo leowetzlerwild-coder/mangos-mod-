@@ -1972,6 +1972,20 @@ kbd {
   color: #caf0f8;
 }
 
+.hud-mini-btn.pvp-on,
+.action-btn.pvp-toggle.on {
+  background: rgba(239, 71, 111, 0.28);
+  border-color: rgba(255, 107, 138, 0.78);
+  color: #ffe5ec;
+}
+
+.hud-mini-btn.pvp-off,
+.action-btn.pvp-toggle.off {
+  background: rgba(76, 201, 240, 0.18);
+  border-color: rgba(144, 224, 239, 0.55);
+  color: #caf0f8;
+}
+
 .mp-hud {
   display: flex;
   align-items: center;
@@ -2515,7 +2529,7 @@ body.touch-mode-active #hud-bottom {
 
         <div class="title-update-banner">
           <span class="update-pill-tag">LATEST UPDATE</span>
-          <span id="title-update-name" class="update-pill-name">The iPad &amp; Multiplayer Update</span>
+          <span id="title-update-name" class="update-pill-name">The PvP &amp; iPad Auto-Aim Update</span>
         </div>
 
         <div class="title-stats-bar">
@@ -2568,6 +2582,7 @@ body.touch-mode-active #hud-bottom {
       <span id="mp-hud-name">🌐 Server</span>
       <span class="sep">•</span>
       <span id="mp-hud-count">👥 1 Online</span>
+      <button id="mp-hud-pvp-btn" class="hud-mini-btn pvp-on" type="button" title="PvP Mode (Host can click to toggle)">⚔️ PvP ON</button>
       <button id="mp-leave-hud-btn" class="hud-mini-btn danger-mini" type="button">Leave</button>
     </div>
     <div id="wave-hud" class="wave-hud hidden">
@@ -2843,7 +2858,10 @@ body.touch-mode-active #hud-bottom {
             <div id="mp-active-title" class="mp-active-title">Hosting: My Server</div>
             <div id="mp-active-sub" class="mp-active-sub">1 player online • Press [Y] in-game to chat</div>
           </div>
-          <button id="mp-leave-modal-btn" class="action-btn danger" type="button">🚪 Leave Server</button>
+          <div class="spawn-actions">
+            <button id="mp-host-pvp-btn" class="action-btn pvp-toggle on" type="button">⚔️ PvP: ON</button>
+            <button id="mp-leave-modal-btn" class="action-btn danger" type="button">🚪 Leave Server</button>
+          </div>
         </div>
 
         <div class="mp-create-card">
@@ -2851,6 +2869,7 @@ body.touch-mode-active #hud-bottom {
           <div class="mp-create-row">
             <input id="mp-server-name-input" type="text" maxlength="28" placeholder="Name your server (e.g. Leo's Chaos Arena)" autocomplete="off" />
             <select id="mp-server-map-select"></select>
+            <button id="mp-create-pvp-btn" class="action-btn pvp-toggle on" type="button">⚔️ PvP: ON</button>
             <button id="mp-create-btn" class="mp-create-btn" type="button">🚀 Host Server</button>
           </div>
         </div>
@@ -11847,6 +11866,9 @@ body.touch-mode-active #hud-bottom {
                 if (this.currentServer) {
                   this.subscribe(`${TOPIC_PREFIX}/room/${this.currentServer.id}/#`);
                   this.sendRoomEvent({ type: "join", id: this.clientId, name: this.nickname });
+                  if (!this.currentServer.isHost) {
+                    this.sendRoomEvent({ type: "request_sync", id: this.clientId });
+                  }
                 }
                 if (this.pingTimer) clearInterval(this.pingTimer);
                 this.pingTimer = setInterval(() => {
@@ -11951,6 +11973,7 @@ body.touch-mode-active #hud-bottom {
             mapName: String(data.mapName || "Flatgrass").slice(0, 24),
             playerCount: Math.max(1, Number(data.playerCount) || 1),
             maxPlayers: Math.max(2, Number(data.maxPlayers) || 12),
+            pvp: Boolean(data.pvp),
             updatedAt: Date.now(),
           });
         }
@@ -12012,6 +12035,11 @@ body.touch-mode-active #hud-bottom {
         return;
       }
 
+      if (sub === "world") {
+        if (this.cb.onWorldSnapshot) this.cb.onWorldSnapshot(data);
+        return;
+      }
+
       if (sub === "events") {
         if (data.type === "leave" && data.id) {
           const left = this.remotePlayers.get(data.id);
@@ -12027,6 +12055,10 @@ body.touch-mode-active #hud-bottom {
         } else if (data.type === "map" && data.mapId) {
           if (this.currentServer) this.currentServer.mapId = data.mapId;
           if (this.cb.onHostMapChange) this.cb.onHostMapChange(data.mapId, data.hostName || "Host");
+        } else if (data.type === "pvp") {
+          if (this.currentServer) this.currentServer.pvp = Boolean(data.enabled);
+          this.notifyStatus();
+          if (this.cb.onPvpChange) this.cb.onPvpChange(Boolean(data.enabled), data.hostName || "Host");
         } else if (data.type === "host_closed") {
           const srvName = this.currentServer ? this.currentServer.name : "Server";
           this.leaveServer(true);
@@ -12037,7 +12069,7 @@ body.touch-mode-active #hud-bottom {
       }
     }
 
-    hostServer(serverName, mapId, mapName) {
+    hostServer(serverName, mapId, mapName, pvpEnabled = true) {
       this.leaveServer(true);
       this.connect();
       const cleanName = String(serverName || "").trim().slice(0, 28) || `${this.nickname}'s Server`;
@@ -12050,6 +12082,7 @@ body.touch-mode-active #hud-bottom {
         mapId: mapId || "flatgrass",
         mapName: mapName || "Flatgrass",
         maxPlayers: 12,
+        pvp: Boolean(pvpEnabled),
       };
       this.remotePlayers.clear();
       this.subscribe(`${TOPIC_PREFIX}/room/${id}/#`);
@@ -12075,6 +12108,7 @@ body.touch-mode-active #hud-bottom {
         mapName: info.mapName,
         playerCount: 1 + this.remotePlayers.size,
         maxPlayers: this.currentServer.maxPlayers,
+        pvp: Boolean(this.currentServer.pvp),
       };
       this.servers.set(this.currentServer.id, { ...payload, updatedAt: Date.now() });
       this.publish(`${TOPIC_PREFIX}/servers/${this.currentServer.id}`, payload);
@@ -12093,10 +12127,17 @@ body.touch-mode-active #hud-bottom {
         mapId: serverInfo.mapId || "flatgrass",
         mapName: serverInfo.mapName || "Flatgrass",
         maxPlayers: serverInfo.maxPlayers || 12,
+        pvp: Boolean(serverInfo.pvp),
       };
       this.remotePlayers.clear();
       this.subscribe(`${TOPIC_PREFIX}/room/${serverInfo.id}/#`);
       this.sendRoomEvent({ type: "join", id: this.clientId, name: this.nickname });
+      this.sendRoomEvent({ type: "request_sync", id: this.clientId });
+      setTimeout(() => {
+        if (this.currentServer && this.currentServer.id === serverInfo.id && !this.currentServer.isHost) {
+          this.sendRoomEvent({ type: "request_sync", id: this.clientId });
+        }
+      }, 900);
       this.notifyStatus();
       return this.currentServer;
     }
@@ -12158,6 +12199,44 @@ body.touch-mode-active #hud-bottom {
       this.currentServer.mapName = mapName;
       this.sendRoomEvent({ type: "map", mapId, mapName, hostName: this.nickname });
       this.publishHostHeartbeat();
+    }
+
+    setHostPvp(enabled) {
+      if (!this.currentServer || !this.currentServer.isHost) return;
+      this.currentServer.pvp = Boolean(enabled);
+      this.sendRoomEvent({ type: "pvp", enabled: this.currentServer.pvp, hostName: this.nickname });
+      this.publishHostHeartbeat();
+      this.notifyStatus();
+    }
+
+    sendWorldSnapshot(snapshot) {
+      if (!this.currentServer || !this.currentServer.isHost) return;
+      this.publish(`${TOPIC_PREFIX}/room/${this.currentServer.id}/world`, {
+        sender: this.clientId,
+        ...snapshot,
+      });
+    }
+
+    sendPvpHit(targetId, dmg, kbVx, kbVy, weaponName) {
+      if (!this.currentServer || !this.currentServer.pvp) return;
+      this.sendRoomEvent({
+        type: "pvp_hit",
+        targetId,
+        dmg: Math.max(1, Math.round(dmg)),
+        kbVx: Math.round(kbVx || 0),
+        kbVy: Math.round(kbVy || 0),
+        weaponName: weaponName || "Attack",
+      });
+    }
+
+    sendPvpKo(attackerId, attackerName, victimName) {
+      if (!this.currentServer) return;
+      this.sendRoomEvent({
+        type: "pvp_ko",
+        attackerId,
+        attackerName,
+        victimName,
+      });
     }
 
     requestServerList() {
@@ -12269,15 +12348,18 @@ body.touch-mode-active #hud-bottom {
   const mpActiveBannerEl = document.getElementById("mp-active-banner");
   const mpActiveTitleEl = document.getElementById("mp-active-title");
   const mpActiveSubEl = document.getElementById("mp-active-sub");
+  const mpHostPvpBtn = document.getElementById("mp-host-pvp-btn");
   const mpLeaveModalBtn = document.getElementById("mp-leave-modal-btn");
   const mpServerNameInput = document.getElementById("mp-server-name-input");
   const mpServerMapSelect = document.getElementById("mp-server-map-select");
+  const mpCreatePvpBtn = document.getElementById("mp-create-pvp-btn");
   const mpCreateBtn = document.getElementById("mp-create-btn");
   const mpServerCountEl = document.getElementById("mp-server-count");
   const mpServerListEl = document.getElementById("mp-server-list");
   const mpHudEl = document.getElementById("mp-hud");
   const mpHudNameEl = document.getElementById("mp-hud-name");
   const mpHudCountEl = document.getElementById("mp-hud-count");
+  const mpHudPvpBtn = document.getElementById("mp-hud-pvp-btn");
   const mpLeaveHudBtn = document.getElementById("mp-leave-hud-btn");
   const mpChatEl = document.getElementById("mp-chat");
   const mpChatLogEl = document.getElementById("mp-chat-log");
@@ -12399,7 +12481,7 @@ body.touch-mode-active #hud-bottom {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(gameSettings));
     } catch (_) {}
   }
-  const LATEST_UPDATE_NAME = "The iPad & Multiplayer Update";
+  const LATEST_UPDATE_NAME = "The PvP & iPad Auto-Aim Update";
   let lastStatusText = "";
   let lastStatusClass = "";
   let lastHpShown = -1;
@@ -13519,8 +13601,11 @@ body.touch-mode-active #hud-bottom {
   let mp = null;
   let mpSyncTimer = 0;
   let mpIdleTimer = 0;
+  let mpWorldSyncTimer = 0;
   let mpLastSentKey = "";
   let isRemoteSyncEvent = false;
+  let createServerPvpEnabled = true;
+  let touchAutoAimTarget = null;
   let brainwashSourceNpcs = [];
   let activeSpawnBlock = null;
   const splashTargets = new Set();
@@ -17024,6 +17109,8 @@ body.touch-mode-active #hud-bottom {
     const h = def.h || def.radius * 2;
     const prop = {
       uid: nextPropId++,
+      netId: null,
+      syncedFromHost: false,
       typeId: def.id,
       name: def.name,
       shape: def.shape,
@@ -17192,8 +17279,10 @@ body.touch-mode-active #hud-bottom {
       prop.floor = currentFloor;
     }
     if (typeof mp !== "undefined" && mp && mp.currentServer) {
+      if (!prop.netId) prop.netId = `${mp.clientId}_${prop.uid}`;
       mp.sendRoomEvent({
         type: "spawn",
+        netId: prop.netId,
         propId: typeId,
         x: prop.x,
         y: prop.y,
@@ -18518,6 +18607,23 @@ body.touch-mode-active #hud-bottom {
       camera.shake = Math.min(9, camera.shake + spec.shake);
       if (spec.thunderHit && firstHitX !== null) {
         strikeLightningAt(firstHitX, firstHitY, 75, 115, true);
+      }
+    }
+
+    // ⚔️ PvP Mode: Melee weapons can hit other players in the server!
+    if (mp && mp.currentServer && mp.currentServer.pvp) {
+      for (const rp of mp.remotePlayers.values()) {
+        if (rp.mapId && rp.mapId !== currentPresetId) continue;
+        if (!isOnSameFloor(rp.floor || 0, currentFloor)) continue;
+        const dist = Math.hypot(rp.x - player.x, rp.y - player.y);
+        if (dist > spec.reach + 18) continue;
+        const angTo = Math.atan2(rp.y - player.y, rp.x - player.x);
+        if (dist > 26 && Math.abs(angleDiff(angTo, player.angle)) > 1.25) continue;
+        damageRemotePlayer(rp, Math.round((spec.damage || 35) * 0.65), Math.cos(angTo) * 540, Math.sin(angTo) * 540, spec.name);
+        if (!hitSomething) {
+          audio.playBatHit();
+          camera.shake = Math.min(9, camera.shake + spec.shake);
+        }
       }
     }
   }
@@ -20471,6 +20577,23 @@ body.touch-mode-active #hud-bottom {
       }
     }
 
+    // ⚔️ PvP Mode: Explosions damage remote players in blast radius!
+    if (!isRemoteSyncEvent && mp && mp.currentServer && mp.currentServer.pvp) {
+      for (const rp of mp.remotePlayers.values()) {
+        if (rp.mapId && rp.mapId !== currentPresetId) continue;
+        if (!isOnSameFloor(rp.floor || 0, blastFloor)) continue;
+        const rdx = rp.x - bx;
+        const rdy = rp.y - by;
+        const rDist = Math.hypot(rdx, rdy);
+        if (rDist < blastRadius * 0.85) {
+          const falloff = 1 - rDist / blastRadius;
+          const nx = rDist > 1 ? rdx / rDist : 1;
+          const ny = rDist > 1 ? rdy / rDist : 0;
+          damageRemotePlayer(rp, Math.round(58 * falloff), nx * 620 * falloff, ny * 620 * falloff, "Explosion");
+        }
+      }
+    }
+
   }
 
   function queueBarrelExplosion(barrel, delaySec = 0) {
@@ -22258,6 +22381,21 @@ body.touch-mode-active #hud-bottom {
               break;
             }
           }
+        } else if (b.owner === "player" && mp && mp.currentServer && mp.currentServer.pvp) {
+          // ⚔️ PvP Mode: Player bullets & lasers hit other players!
+          for (const rp of mp.remotePlayers.values()) {
+            if (rp.mapId && rp.mapId !== currentPresetId) continue;
+            if (!isOnSameFloor(rp.floor || 0, bFloor)) continue;
+            const rdx = b.x - rp.x;
+            const rdy = b.y - rp.y;
+            if (rdx * rdx + rdy * rdy <= 23 * 23) {
+              damageRemotePlayer(rp, Math.round(b.damage * 0.7), bnx * Math.min(480, b.knockback), bny * Math.min(480, b.knockback), b.sniperTrail ? "Sniper" : "Gun");
+              if (b.sniperTrail) sniperTrails.push({ x1: b.startX, y1: b.startY, x2: b.x, y2: b.y, life: 0.36, maxLife: 0.36 });
+              removed = true;
+              break;
+            }
+          }
+          if (removed) break;
         }
 
         for (let j = props.length - 1; j >= 0; j--) {
@@ -25052,11 +25190,12 @@ body.touch-mode-active #hud-bottom {
         rp.z += (rp.tz - rp.z) * lerpAmt;
         rp.angle += angleDiff(rp.tangle, rp.angle) * lerpAmt;
         if (rp.chatTimer > 0) rp.chatTimer = Math.max(0, rp.chatTimer - dt);
+        if (rp.hitFlash > 0) rp.hitFlash = Math.max(0, rp.hitFlash - dt);
       }
       mpSyncTimer -= dt;
       mpIdleTimer -= dt;
       const activeItem = getActiveItem();
-      const stateKey = `${Math.round(player.x / 2)},${Math.round(player.y / 2)},${Math.round(player.z * 20)},${Math.round(player.angle * 15)},${equippedHatId || ""},${activeItem.id},${currentPresetId},${currentFloor},${player.danceTimer > 0 ? 1 : 0}`;
+      const stateKey = `${Math.round(player.x / 2)},${Math.round(player.y / 2)},${Math.round(player.z * 20)},${Math.round(player.angle * 15)},${equippedHatId || ""},${activeItem.id},${currentPresetId},${currentFloor},${player.danceTimer > 0 ? 1 : 0},${Math.round(player.hp)}`;
       if ((mpSyncTimer <= 0 && stateKey !== mpLastSentKey) || mpIdleTimer <= 0) {
         mpSyncTimer = 0.065;
         mpIdleTimer = 0.7;
@@ -25075,7 +25214,18 @@ body.touch-mode-active #hud-bottom {
           driving: Boolean(player.drivingKart),
         });
       }
+      // Host periodically syncs world objects so iPad & PC players always see the same objects!
+      if (mp.currentServer.isHost && mp.remotePlayers.size > 0) {
+        mpWorldSyncTimer -= dt;
+        if (mpWorldSyncTimer <= 0) {
+          mpWorldSyncTimer = 0.45;
+          mp.sendWorldSnapshot(buildHostWorldSnapshot());
+        }
+      }
     }
+
+    // Mobile / iPad gentle Auto-Aim Assist!
+    updateTouchAutoAim(dt);
     if (nextbotNearCooldown > 0) nextbotNearCooldown = Math.max(0, nextbotNearCooldown - dt);
 
     if (player.hp < player.maxHp) {
@@ -29152,8 +29302,193 @@ body.touch-mode-active #hud-bottom {
     if (srv) {
       if (mpHudNameEl) mpHudNameEl.textContent = `🌐 ${srv.name}`;
       if (mpHudCountEl) mpHudCountEl.textContent = `👥 ${totalPlayers} Online`;
+      if (mpHudPvpBtn) {
+        mpHudPvpBtn.textContent = srv.pvp ? "⚔️ PvP ON" : "🛡️ PvP OFF";
+        mpHudPvpBtn.classList.toggle("pvp-on", Boolean(srv.pvp));
+        mpHudPvpBtn.classList.toggle("pvp-off", !srv.pvp);
+        mpHudPvpBtn.style.cursor = srv.isHost ? "pointer" : "default";
+      }
+      if (mpHostPvpBtn) {
+        mpHostPvpBtn.classList.toggle("hidden", !srv.isHost);
+        mpHostPvpBtn.textContent = srv.pvp ? "⚔️ PvP: ON" : "🛡️ PvP: OFF";
+        mpHostPvpBtn.classList.toggle("on", Boolean(srv.pvp));
+        mpHostPvpBtn.classList.toggle("off", !srv.pvp);
+      }
       if (mpActiveTitleEl) mpActiveTitleEl.textContent = `${srv.isHost ? "Hosting" : "Joined"}: ${srv.name}`;
-      if (mpActiveSubEl) mpActiveSubEl.textContent = `${totalPlayers}/${srv.maxPlayers} players online • Map: ${getCurrentPreset().name} • Press [Y] to chat`;
+      if (mpActiveSubEl) mpActiveSubEl.textContent = `${totalPlayers}/${srv.maxPlayers} players • ${srv.pvp ? "⚔️ PvP ON" : "🛡️ PvP OFF"} • Map: ${getCurrentPreset().name} • Press [Y] to chat`;
+    }
+  }
+
+  function damageRemotePlayer(rp, amount, kbVx = 0, kbVy = 0, weaponName = "Attack") {
+    if (!rp || !mp || !mp.currentServer || !mp.currentServer.pvp) return;
+    const dmg = Math.max(1, Math.round(amount));
+    rp.hitFlash = 0.18;
+    mp.sendPvpHit(rp.id, dmg, kbVx, kbVy, weaponName);
+    audio.playNpcHit();
+    spawnBurst(rp.x, rp.y, "#ff4d6d", 8, 0.9);
+    addFloatingText(rp.x, rp.y - 24, `-${dmg} ⚔️`, "#ff4d6d");
+  }
+
+  function buildHostWorldSnapshot() {
+    const out = [];
+    const maxCount = Math.min(props.length, 75);
+    for (let i = 0; i < maxCount; i++) {
+      const p = props[i];
+      if (!p || p.dead || p.exploded) continue;
+      if (!p.netId) p.netId = `${mp ? mp.clientId : "h"}_${p.uid}`;
+      out.push([
+        p.netId,
+        p.typeId,
+        Math.round(p.x),
+        Math.round(p.y),
+        Number((p.angle || 0).toFixed(2)),
+        p.floor || 0,
+        Number((p.scaleFactor || 1).toFixed(2)),
+        p.frozen ? 1 : 0,
+      ]);
+    }
+    return {
+      mapId: currentPresetId,
+      pvp: Boolean(mp && mp.currentServer && mp.currentServer.pvp),
+      props: out,
+    };
+  }
+
+  function applyWorldSnapshot(snap) {
+    if (!snap || !mp || !mp.currentServer || mp.currentServer.isHost) return;
+    if (typeof snap.pvp === "boolean" && mp.currentServer.pvp !== snap.pvp) {
+      mp.currentServer.pvp = snap.pvp;
+      updateMpUi();
+    }
+    if (snap.mapId && snap.mapId !== currentPresetId && WORLD_PRESETS[snap.mapId]) {
+      setWorldPreset(snap.mapId, true);
+    }
+    const list = Array.isArray(snap.props) ? snap.props : [];
+    const seen = new Set();
+    const byNetId = new Map();
+    for (let i = 0; i < props.length; i++) {
+      if (props[i].netId) byNetId.set(props[i].netId, props[i]);
+    }
+
+    for (let i = 0; i < list.length; i++) {
+      const entry = list[i];
+      if (!Array.isArray(entry) || entry.length < 5) continue;
+      const [netId, typeId, x, y, ang, fl, sc, fr] = entry;
+      seen.add(netId);
+      let existing = byNetId.get(netId);
+      if (!existing) {
+        if (!Props.byId[typeId]) continue;
+        existing = createProp(typeId, x, y, ang);
+        if (existing) {
+          existing.netId = netId;
+          existing.syncedFromHost = true;
+          existing.floor = fl || 0;
+          existing.spawnAnim = 1;
+          existing.frozen = Boolean(fr);
+          if (sc && Math.abs(sc - 1) > 0.05) {
+            existing.scaleFactor = sc;
+          }
+          byNetId.set(netId, existing);
+        }
+      } else if (existing !== heldProp && existing !== player.drivingKart) {
+        const dist = Math.hypot(x - existing.x, y - existing.y);
+        if (dist > 150) {
+          existing.x = x;
+          existing.y = y;
+          existing.angle = ang;
+        } else {
+          existing.x += (x - existing.x) * 0.45;
+          existing.y += (y - existing.y) * 0.45;
+          existing.angle += angleDiff(ang, existing.angle) * 0.45;
+        }
+        existing.floor = fl || 0;
+        existing.frozen = Boolean(fr);
+        existing.syncedFromHost = true;
+      }
+    }
+
+    // Remove props that were deleted/exploded on the host!
+    let removedAny = false;
+    for (let i = props.length - 1; i >= 0; i--) {
+      const p = props[i];
+      if (p.syncedFromHost && p.netId && !seen.has(p.netId) && p !== heldProp && p !== player.drivingKart) {
+        props.splice(i, 1);
+        if (hoveredProp === p) hoveredProp = null;
+        clearSupportReferences(p);
+        removedAny = true;
+      }
+    }
+    if (removedAny || list.length > 0) updatePropCount();
+  }
+
+  function updateTouchAutoAim(dt) {
+    touchAutoAimTarget = null;
+    if (!isTouchControlsEnabled() || isMenuOpen() || player.drivingKart) return;
+    const active = getActiveItem();
+    const isCombat = Boolean(WEAPONS[active.id]);
+    const maxDist = isCombat ? 520 : 225;
+    let best = null;
+    let bestScore = Infinity;
+
+    if (isCombat) {
+      // 1. Prioritize PvP remote players when PvP is ON!
+      if (mp && mp.currentServer && mp.currentServer.pvp) {
+        for (const rp of mp.remotePlayers.values()) {
+          if (rp.mapId && rp.mapId !== currentPresetId) continue;
+          if (!isOnSameFloor(rp.floor || 0, currentFloor)) continue;
+          const d = Math.hypot(rp.x - player.x, rp.y - player.y);
+          if (d > maxDist) continue;
+          const angDiff = Math.abs(angleDiff(Math.atan2(rp.y - player.y, rp.x - player.x), player.angle));
+          if (d > 240 && angDiff > 1.15) continue;
+          const score = d * 0.65 + angDiff * 110;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { x: rp.x, y: rp.y, r: 24, color: "#ff4d6d" };
+          }
+        }
+      }
+      // 2. Hostile NPCs, Nextbots, SCPs & Piñatas!
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (p.dead || p.exploded || !isOnSameFloor(p.floor, currentFloor)) continue;
+        const isHostile = p.isNpc && p.npcRole !== "bartender" && p.npcRole !== "raptor_ally" && p.npcRole !== "sheep";
+        if (!isHostile && !p.isPinata) continue;
+        const d = Math.hypot(p.x - player.x, p.y - player.y);
+        if (d > maxDist) continue;
+        const angDiff = Math.abs(angleDiff(Math.atan2(p.y - player.y, p.x - player.x), player.angle));
+        if (d > 220 && angDiff > 1.05) continue;
+        const prio = p.isPinata ? 1.15 : 0.9;
+        const score = d * prio + angDiff * 130;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { x: p.x, y: p.y, r: Math.max(20, p.boundRadius), color: "#ffd166" };
+        }
+      }
+    } else if ((active.id === "gravgun" || active.id === "toolgun") && !heldProp) {
+      // Gentle snap onto closest prop in front for easier Gravity/Tool Gun grabs on iPad!
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (p.dead || p.exploded || p.isWeapon || !isOnSameFloor(p.floor, currentFloor)) continue;
+        const d = Math.hypot(p.x - player.x, p.y - player.y);
+        if (d > maxDist) continue;
+        const angDiff = Math.abs(angleDiff(Math.atan2(p.y - player.y, p.x - player.x), player.angle));
+        if (angDiff > 0.95) continue;
+        const score = d + angDiff * 90;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { x: p.x, y: p.y, r: Math.max(18, p.boundRadius), color: "#4cc9f0" };
+        }
+      }
+    }
+
+    touchAutoAimTarget = best;
+    if (best && touchInput.aimTouchId === null) {
+      const z = camera.zoom || 1;
+      const targetScrX = (best.x - camera.x) * z + viewW / 2;
+      const targetScrY = (best.y - camera.y) * z + viewH / 2;
+      const blend = Math.min(1, dt * 9.5);
+      input.mouseScreenX += (targetScrX - input.mouseScreenX) * blend;
+      input.mouseScreenY += (targetScrY - input.mouseScreenY) * blend;
     }
   }
 
@@ -29182,7 +29517,7 @@ body.touch-mode-active #hud-bottom {
       nameEl.textContent = srv.name;
       const metaEl = document.createElement("div");
       metaEl.className = "mp-srv-meta";
-      metaEl.textContent = `Host: ${srv.hostName} • Map: ${srv.mapName} • 👥 ${srv.playerCount}/${srv.maxPlayers}`;
+      metaEl.textContent = `Host: ${srv.hostName} • Map: ${srv.mapName} • ${srv.pvp ? "⚔️ PvP ON" : "🛡️ PvP OFF"} • 👥 ${srv.playerCount}/${srv.maxPlayers}`;
       info.appendChild(nameEl);
       info.appendChild(metaEl);
 
@@ -29250,8 +29585,8 @@ body.touch-mode-active #hud-bottom {
   }
 
   function drawRemotePlayers(timeSec) {
-    if (!mp || !mp.currentServer || mp.remotePlayers.size === 0) return;
-    for (const rp of mp.remotePlayers.values()) {
+    if (mp && mp.currentServer && mp.remotePlayers.size > 0) {
+      for (const rp of mp.remotePlayers.values()) {
       if (rp.mapId && rp.mapId !== currentPresetId) continue;
       if (!isOnSameFloor(rp.floor || 0, currentFloor)) continue;
 
@@ -29286,7 +29621,7 @@ body.touch-mode-active #hud-bottom {
       ctx.restore();
 
       // Player body circle in their unique multiplayer color!
-      ctx.fillStyle = rp.color || "#4cc9f0";
+      ctx.fillStyle = rp.hitFlash > 0 ? "#ff4d6d" : rp.color || "#4cc9f0";
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
@@ -29324,10 +29659,38 @@ body.touch-mode-active #hud-bottom {
       // Nickname badge above remote player!
       drawTag(rp.x, rp.y - r * sc - 18, rp.name, "#ffffff", "rgba(15, 23, 42, 0.88)");
 
+      // PvP HP bar above remote player when damaged!
+      if (mp && mp.currentServer && mp.currentServer.pvp && typeof rp.hp === "number" && rp.hp < 100) {
+        const bw = 44;
+        const bh = 5;
+        const bx = rp.x - bw / 2;
+        const by = rp.y - r * sc - 34;
+        const ratio = Math.max(0, Math.min(1, rp.hp / 100));
+        ctx.fillStyle = "rgba(15, 20, 26, 0.85)";
+        ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        ctx.fillStyle = ratio > 0.55 ? "#52b788" : ratio > 0.25 ? "#ffbe0b" : "#ef476f";
+        ctx.fillRect(bx, by, bw * ratio, bh);
+      }
+
       // Floating Speech Bubble if they recently chatted!
       if (rp.chatTimer > 0 && rp.chatText) {
-        drawTag(rp.x, rp.y - r * sc - 42, `💬 ${rp.chatText}`, "#111827", "rgba(255, 248, 220, 0.96)");
+        drawTag(rp.x, rp.y - r * sc - 44, `💬 ${rp.chatText}`, "#111827", "rgba(255, 248, 220, 0.96)");
       }
+      }
+    }
+
+    // Mobile / iPad Auto-Aim Target Lock Brackets!
+    if (touchAutoAimTarget && isTouchControlsEnabled() && !isMenuOpen()) {
+      const t = touchAutoAimTarget;
+      const tr = t.r + 7 + Math.sin(timeSec * 10) * 2;
+      ctx.save();
+      ctx.strokeStyle = t.color || "#ffd166";
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, tr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -29342,9 +29705,20 @@ body.touch-mode-active #hud-bottom {
         renderServersList();
         mpLastSentKey = "";
         mpIdleTimer = 0;
+        if (mp && mp.currentServer && mp.currentServer.isHost) {
+          mp.sendWorldSnapshot(buildHostWorldSnapshot());
+        }
         audio.playPickup();
         appendMpChat("System", `${rp.name} joined the server!`, "#80ed99");
         showToast(`👋 ${rp.name} joined the server!`);
+      },
+      onWorldSnapshot: (snap) => {
+        applyWorldSnapshot(snap);
+      },
+      onPvpChange: (enabled, hostName) => {
+        updateMpUi();
+        appendMpChat("System", `${hostName} turned PvP ${enabled ? "ON ⚔️" : "OFF 🛡️"}!`, enabled ? "#ff758f" : "#90e0ef");
+        showToast(enabled ? "⚔️ PvP Mode is now ON — You can attack other players!" : "🛡️ PvP Mode is now OFF");
       },
       onPlayerLeft: (rp) => {
         updateMpUi();
@@ -29372,9 +29746,13 @@ body.touch-mode-active #hud-bottom {
         showToast(`🚪 Left server "${srvName}"`);
       },
       onRoomEvent: (evt) => {
-        if (evt.type === "spawn" && evt.propId && Props.byId[evt.propId]) {
+        if ((evt.type === "join" || evt.type === "request_sync") && mp && mp.currentServer && mp.currentServer.isHost) {
+          mp.sendWorldSnapshot(buildHostWorldSnapshot());
+        } else if (evt.type === "spawn" && evt.propId && Props.byId[evt.propId]) {
+          if (evt.netId && props.some((pr) => pr.netId === evt.netId)) return;
           const p = createProp(evt.propId, Number(evt.x) || 1200, Number(evt.y) || 900, Number(evt.angle) || 0);
           if (p) {
+            p.netId = evt.netId || `${evt.id || "r"}_${p.uid}`;
             p.floor = evt.floor || 0;
             spawnBurst(p.x, p.y, "#4cc9f0", 8, 0.8);
           }
@@ -29389,6 +29767,43 @@ body.touch-mode-active #hud-bottom {
           audio.playAirhorn();
           shockwaves.push({ x: Number(evt.x) || 1200, y: Number(evt.y) || 900, r: 16, maxR: 220, alpha: 0.85, color: "#ffd166" });
           addFloatingText(Number(evt.x) || 1200, (Number(evt.y) || 900) - 44, "📯 BWAAA!!", "#ffd166");
+        } else if (evt.type === "pvp_hit" && mp && evt.targetId === mp.clientId && mp.currentServer && mp.currentServer.pvp) {
+          const dmg = Math.max(1, Math.round(Number(evt.dmg) || 15));
+          player.hp = Math.max(0, player.hp - dmg);
+          player.hurtFlash = 0.35;
+          player.regenDelay = 4.2;
+          player.vx += Number(evt.kbVx) || 0;
+          player.vy += Number(evt.kbVy) || 0;
+          camera.shake = Math.min(12, camera.shake + 6);
+          lastHpShown = -1;
+          updatePlayerHpHud();
+          audio.playNpcHit();
+          spawnBurst(player.x, player.y, "#ff4d6d", 10, 1.0);
+          addFloatingText(player.x, player.y - 34, `-${dmg} (${evt.name || "Player"})`, "#ff4d6d");
+          if (player.hp <= 0) {
+            mp.sendPvpKo(evt.id, evt.name || "Player", mp.nickname);
+            audio.playNpcDeath();
+            spawnBurst(player.x, player.y, "#ff4d6d", 22, 1.3);
+            shockwaves.push({ x: player.x, y: player.y, r: 12, maxR: 96, alpha: 0.9, color: "#ff4d6d" });
+            showToast(`💀 You were KO'd by ${evt.name || "Player"}! Respawning...`);
+            appendMpChat("⚔️ PvP", `${evt.name || "Player"} KO'd ${mp.nickname}!`, "#ff758f");
+            player.hp = player.maxHp;
+            player.drivingKart = null;
+            player.x = WORLD_W / 2 + (Math.random() - 0.5) * 260;
+            player.y = WORLD_H / 2 + (Math.random() - 0.5) * 260;
+            player.vx = 0;
+            player.vy = 0;
+            player.z = 0;
+            player.vz = 0;
+            lastHpShown = -1;
+            updatePlayerHpHud();
+          }
+        } else if (evt.type === "pvp_ko") {
+          appendMpChat("⚔️ PvP", `${evt.attackerName || "Player"} KO'd ${evt.victimName || "Player"}!`, "#ff758f");
+          if (mp && evt.attackerId === mp.clientId) {
+            awardCoins(15, "⚔️ PvP KO Bounty!", player.x, player.y - 30);
+            showToast(`⚔️ YOU KO'd ${evt.victimName || "Player"}!! +15 🥭 Coins!`);
+          }
         }
       },
     });
@@ -29419,6 +29834,25 @@ body.touch-mode-active #hud-bottom {
       if (mp) mp.setNickname(mpNicknameInput.value);
     });
   }
+  if (mpCreatePvpBtn) {
+    mpCreatePvpBtn.addEventListener("click", () => {
+      createServerPvpEnabled = !createServerPvpEnabled;
+      mpCreatePvpBtn.textContent = createServerPvpEnabled ? "⚔️ PvP: ON" : "🛡️ PvP: OFF";
+      mpCreatePvpBtn.classList.toggle("on", createServerPvpEnabled);
+      mpCreatePvpBtn.classList.toggle("off", !createServerPvpEnabled);
+    });
+  }
+  const toggleHostPvp = () => {
+    if (!mp || !mp.currentServer || !mp.currentServer.isHost) return;
+    mp.setHostPvp(!mp.currentServer.pvp);
+    updateMpUi();
+    const on = mp.currentServer.pvp;
+    appendMpChat("System", `You turned PvP ${on ? "ON ⚔️" : "OFF 🛡️"}!`, on ? "#ff758f" : "#90e0ef");
+    showToast(on ? "⚔️ PvP Mode ON — Players can battle each other!" : "🛡️ PvP Mode OFF");
+  };
+  if (mpHostPvpBtn) mpHostPvpBtn.addEventListener("click", toggleHostPvp);
+  if (mpHudPvpBtn) mpHudPvpBtn.addEventListener("click", toggleHostPvp);
+
   if (mpCreateBtn) {
     mpCreateBtn.addEventListener("click", () => {
       if (!mp) return;
@@ -29428,7 +29862,7 @@ body.touch-mode-active #hud-bottom {
       const chosenName = mpServerNameInput ? mpServerNameInput.value.trim() : "";
       const chosenMap = mpServerMapSelect && WORLD_PRESETS[mpServerMapSelect.value] ? mpServerMapSelect.value : currentPresetId;
       const mapName = WORLD_PRESETS[chosenMap].name;
-      const srv = mp.hostServer(chosenName || `${mp.nickname}'s Server`, chosenMap, mapName);
+      const srv = mp.hostServer(chosenName || `${mp.nickname}'s Server`, chosenMap, mapName, createServerPvpEnabled);
       input.serversMenuOpen = false;
       if (titleScreenOpen) {
         titleScreenOpen = false;
@@ -29581,7 +30015,16 @@ body.touch-mode-active #hud-bottom {
 
   bindTouchHoldBtn(
     tcFireBtn,
-    () => handleCanvasAction(0),
+    () => {
+      if (touchAutoAimTarget && touchInput.aimTouchId === null) {
+        const z = camera.zoom || 1;
+        input.mouseScreenX = (touchAutoAimTarget.x - camera.x) * z + viewW / 2;
+        input.mouseScreenY = (touchAutoAimTarget.y - camera.y) * z + viewH / 2;
+        updateMouseWorld();
+        player.angle = Math.atan2(input.mouseWorldY - player.y, input.mouseWorldX - player.x);
+      }
+      handleCanvasAction(0);
+    },
     () => {
       input.lmbDown = false;
       if (heldProp) releaseHeldProp(true);
