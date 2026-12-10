@@ -2355,6 +2355,13 @@ body.touch-mode-active #hud-bottom {
   color: #ffe066;
 }
 
+.tc-chip.catch-ready {
+  background: rgba(0, 180, 216, 0.52);
+  border-color: #ffd166;
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
 .tc-chip:active,
 .tc-chip.pressed {
   transform: scale(0.93);
@@ -2618,6 +2625,7 @@ body.touch-mode-active #hud-bottom {
     <div class="ctrl"><kbd>E</kbd><span>Use / Eat / Drive</span></div>
     <div class="ctrl"><kbd>1</kbd>-<kbd>8</kbd><span>Hotbar Slot</span></div>
     <div class="ctrl"><kbd>T</kbd> / <kbd>G</kbd><span>Rockets / Drop</span></div>
+    <div class="ctrl"><kbd>R</kbd><span>Throw / Catch 🥏</span></div>
     <div class="ctrl"><kbd>X</kbd> / <kbd>N</kbd><span>Slow-Mo / Night</span></div>
     <div class="ctrl"><kbd>L</kbd> / <kbd>H</kbd><span>Low-Grav / Taunt</span></div>
     <div class="ctrl"><kbd>Z</kbd> / <kbd>LMB</kbd><span>Undo / Fire</span></div>
@@ -2639,6 +2647,7 @@ body.touch-mode-active #hud-bottom {
       <button id="tc-spawn" class="tc-chip accent" type="button">📦 Spawn</button>
       <button id="tc-tools" class="tc-chip cyan" type="button">🔧 Tools</button>
       <button id="tc-drop" class="tc-chip" type="button">⬇️ Drop</button>
+      <button id="tc-frisbee" class="tc-chip cyan" type="button">🥏 R Catch/Throw</button>
       <button id="tc-undo" class="tc-chip" type="button">↩️ Undo</button>
       <button id="tc-taunt" class="tc-chip gold" type="button">📯 Taunt</button>
     </div>
@@ -4829,6 +4838,51 @@ body.touch-mode-active #hud-bottom {
       oGain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.16);
+    }
+
+    playFrisbeeThrow() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const dur = 0.22;
+      const bufferSize = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(520, now);
+      filter.frequency.exponentialRampToValueAtTime(1650, now + dur * 0.7);
+      filter.Q.value = 2.4;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+    }
+
+    playFrisbeeCatch() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Snappy palm clap + bright happy catch ping!
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
     }
   }
 
@@ -9288,6 +9342,25 @@ body.touch-mode-active #hud-bottom {
         drawThrowMangoShape(ctx, 1);
       },
     },
+    {
+      id: "frisbee",
+      name: "Neon Frisbee",
+      category: "weapons",
+      weightLabel: "Press [R] Throw & Catch with Friends!",
+      shape: "circle",
+      radius: 19,
+      mass: 0.45,
+      restitution: 0.65,
+      friction: 0.92,
+      height: 0.16,
+      canStandOn: false,
+      isWeapon: true,
+      weaponId: "frisbee",
+      material: "soft",
+      draw(ctx) {
+        drawFrisbeeShape(ctx, 1);
+      },
+    },
   ];
 
   function drawGravityGunShape(ctx, scale = 1, glowActive = false, pulse = 1) {
@@ -10608,6 +10681,41 @@ body.touch-mode-active #hud-bottom {
     ctx.restore();
   }
 
+  function drawFrisbeeShape(ctx, scale = 1) {
+    ctx.save();
+    ctx.scale(scale, scale);
+    // Outer neon cyan flying disc rim
+    ctx.fillStyle = "#00b4d8";
+    ctx.strokeStyle = "#023047";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner mango-orange ring + concentric grip grooves
+    ctx.fillStyle = "#ff9f1c";
+    ctx.beginPath();
+    ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14.2, -0.9, 1.4);
+    ctx.stroke();
+
+    // Center golden cap + cute spin stripe so rotation is super clear!
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-5.5, -1.6, 11, 3.2);
+    ctx.fillRect(-1.6, -5.5, 3.2, 11);
+    ctx.restore();
+  }
+
   // Cached crisp GMod-style 2D "PNG Meme" Nextbot artwork (zero per-frame overhead!)
   const NEXTBOT_CACHE = {};
   function getNextbotPngCanvas(id, w, h) {
@@ -11183,6 +11291,8 @@ body.touch-mode-active #hud-bottom {
       drawCrowbarShape(ctx, 0.88);
     } else if (itemId === "throw_mango") {
       drawThrowMangoShape(ctx, 0.92);
+    } else if (itemId === "frisbee") {
+      drawFrisbeeShape(ctx, 0.72);
     }
     ctx.restore();
   }
@@ -11348,6 +11458,7 @@ body.touch-mode-active #hud-bottom {
     drawSheepRayShape,
     drawCrowbarShape,
     drawThrowMangoShape,
+    drawFrisbeeShape,
     roundRect,
   };
 })(window);
@@ -12614,6 +12725,7 @@ body.touch-mode-active #hud-bottom {
   const tcSpawnBtn = document.getElementById("tc-spawn");
   const tcToolsBtn = document.getElementById("tc-tools");
   const tcDropBtn = document.getElementById("tc-drop");
+  const tcFrisbeeBtn = document.getElementById("tc-frisbee");
   const tcUndoBtn = document.getElementById("tc-undo");
   const tcTauntBtn = document.getElementById("tc-taunt");
   const titleMenuBtn = document.getElementById("title-menu-btn");
@@ -13773,6 +13885,16 @@ body.touch-mode-active #hud-bottom {
       shake: 1.4,
       muzzleDist: 28,
     },
+    frisbee: {
+      id: "frisbee",
+      name: "Neon Frisbee",
+      melee: false,
+      projectile: "frisbee",
+      fireRate: 0.3,
+      auto: false,
+      shake: 0.8,
+      muzzleDist: 28,
+    },
   };
 
   // State
@@ -13872,6 +13994,8 @@ body.touch-mode-active #hud-bottom {
   const rockets = [];
   const thrownBombs = [];
   const thrownMangos = [];
+  const activeFrisbees = [];
+  let frisbeeRallyCount = 0;
   const blackHoles = [];
   const tornadoes = [];
   const meteors = [];
@@ -16552,6 +16676,8 @@ body.touch-mode-active #hud-bottom {
     rockets.length = 0;
     thrownBombs.length = 0;
     thrownMangos.length = 0;
+    activeFrisbees.length = 0;
+    frisbeeRallyCount = 0;
     blackHoles.length = 0;
     tornadoes.length = 0;
     meteors.length = 0;
@@ -16717,6 +16843,8 @@ body.touch-mode-active #hud-bottom {
     rockets.length = 0;
     thrownBombs.length = 0;
     thrownMangos.length = 0;
+    activeFrisbees.length = 0;
+    frisbeeRallyCount = 0;
     blackHoles.length = 0;
     pendingExplosions.length = 0;
     particles.length = 0;
@@ -17598,6 +17726,8 @@ body.touch-mode-active #hud-bottom {
     rockets.length = 0;
     thrownBombs.length = 0;
     thrownMangos.length = 0;
+    activeFrisbees.length = 0;
+    frisbeeRallyCount = 0;
     blackHoles.length = 0;
     tornadoes.length = 0;
     meteors.length = 0;
@@ -20437,6 +20567,155 @@ body.touch-mode-active #hud-bottom {
     }
   }
 
+  function equipFrisbeeIntoHotbar() {
+    let idx = inventory.findIndex((item) => item.id === "frisbee");
+    if (idx === -1) {
+      if (inventory.length >= MAX_HOTBAR_SLOTS) {
+        // Swap with last weapon slot if full so catching always feels responsive!
+        inventory[inventory.length - 1] = { id: "frisbee", name: "Neon Frisbee" };
+        idx = inventory.length - 1;
+      } else {
+        inventory.push({ id: "frisbee", name: "Neon Frisbee" });
+        idx = inventory.length - 1;
+      }
+    }
+    activeSlot = idx;
+    renderHotbar();
+  }
+
+  function throwHeldFrisbee() {
+    const fIdx = inventory.findIndex((item) => item.id === "frisbee");
+    if (fIdx === -1) return false;
+    inventory.splice(fIdx, 1);
+    if (activeSlot >= inventory.length) activeSlot = Math.max(0, inventory.length - 1);
+    renderHotbar();
+
+    player.weaponCooldown = 0.28;
+    const muzzleX = player.x + Math.cos(player.angle) * 32;
+    const muzzleY = player.y + Math.sin(player.angle) * 32;
+    const spd = 710;
+    const vx = Math.cos(player.angle) * spd + player.vx * 0.25;
+    const vy = Math.sin(player.angle) * spd + player.vy * 0.25;
+    const localId = mp ? mp.clientId : "solo";
+    const localName = mp ? mp.nickname : "You";
+    const fid = `${localId}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+
+    activeFrisbees.push({
+      fid,
+      x: muzzleX,
+      y: muzzleY,
+      vx,
+      vy,
+      z: Math.max(0.65, player.z + 0.55),
+      spin: 0,
+      floor: currentFloor,
+      throwerId: localId,
+      throwerName: localName,
+      rally: frisbeeRallyCount,
+      catchGrace: 0.3,
+      life: 5.5,
+      isRemote: false,
+    });
+    audio.playFrisbeeThrow();
+    spawnBurst(muzzleX, muzzleY, "#4cc9f0", 8, 0.8);
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({
+        type: "frisbee_throw",
+        fid,
+        x: Math.round(muzzleX),
+        y: Math.round(muzzleY),
+        vx: Math.round(vx),
+        vy: Math.round(vy),
+        floor: currentFloor,
+        throwerId: localId,
+        throwerName: localName,
+        rally: frisbeeRallyCount,
+      });
+    }
+    return true;
+  }
+
+  function tryCatchOrThrowFrisbee() {
+    if (isMenuOpen() || player.drivingKart || heldProp) return false;
+    const localId = mp ? mp.clientId : "solo";
+    const localName = mp ? mp.nickname : "You";
+
+    // 1. Try catching any nearby flying Frisbee in mid-air!
+    let bestIdx = -1;
+    let bestDist = 132;
+    for (let i = 0; i < activeFrisbees.length; i++) {
+      const f = activeFrisbees[i];
+      if (!isOnSameFloor(f.floor, currentFloor)) continue;
+      if (f.throwerId === localId && f.catchGrace > 0) continue;
+      const d = Math.hypot(f.x - player.x, f.y - player.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx !== -1) {
+      const caught = activeFrisbees.splice(bestIdx, 1)[0];
+      const isPassFromOther = caught.throwerId && caught.throwerId !== localId;
+      frisbeeRallyCount = isPassFromOther ? (caught.rally || 0) + 1 : 0;
+      equipFrisbeeIntoHotbar();
+      audio.playFrisbeeCatch();
+      spawnBurst(player.x, player.y, "#4cc9f0", 14, 1.0);
+      spawnBurst(player.x, player.y, "#ffd166", 8, 0.9);
+      shockwaves.push({ x: player.x, y: player.y, r: 8, maxR: 54, alpha: 0.85, color: "#4cc9f0" });
+      if (isPassFromOther) {
+        addFloatingText(player.x, player.y - 34, `🥏 CATCH!! Rally ×${frisbeeRallyCount}!`, "#ffd166");
+        showToast(`🥏 NICE CATCH from ${caught.throwerName || "Friend"}! Rally ×${frisbeeRallyCount} — Press [R] to throw back!`);
+        if (frisbeeRallyCount % 3 === 0) {
+          awardCoins(5, `🥏 Frisbee Rally ×${frisbeeRallyCount}!`, player.x, player.y - 54);
+        }
+      } else {
+        addFloatingText(player.x, player.y - 34, "🥏 CAUGHT!", "#4cc9f0");
+      }
+      if (mp && mp.currentServer) {
+        mp.sendRoomEvent({
+          type: "frisbee_catch",
+          fid: caught.fid,
+          catcherName: localName,
+          rally: frisbeeRallyCount,
+          x: Math.round(player.x),
+          y: Math.round(player.y),
+        });
+      }
+      return true;
+    }
+
+    // 2. Try scooping up a landed Frisbee on the ground nearby!
+    let bestGround = null;
+    let bestGDist = 118;
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (p.typeId !== "frisbee" || p.dead || p.exploded) continue;
+      if (!isOnSameFloor(p.floor, currentFloor)) continue;
+      const d = Math.hypot(p.x - player.x, p.y - player.y);
+      if (d <= bestGDist) {
+        bestGDist = d;
+        bestGround = p;
+      }
+    }
+    if (bestGround) {
+      const idx = props.indexOf(bestGround);
+      if (idx !== -1) props.splice(idx, 1);
+      broadcastPropRemove(bestGround);
+      if (hoveredProp === bestGround) hoveredProp = null;
+      clearSupportReferences(bestGround);
+      updatePropCount();
+      frisbeeRallyCount = 0;
+      equipFrisbeeIntoHotbar();
+      audio.playFrisbeeCatch();
+      spawnBurst(player.x, player.y, "#4cc9f0", 10, 0.85);
+      addFloatingText(player.x, player.y - 30, "🥏 PICKED UP!", "#4cc9f0");
+      return true;
+    }
+
+    // 3. Otherwise, throw your held Frisbee!
+    return throwHeldFrisbee();
+  }
+
   function fireActiveWeapon(altMode = false) {
     const active = getActiveItem();
     const spec = WEAPONS[active.id];
@@ -20483,6 +20762,11 @@ body.touch-mode-active #hud-bottom {
 
     if (spec.projectile === "throw_mango") {
       fireThrowMango(altMode, muzzleX, muzzleY);
+      return;
+    }
+
+    if (spec.projectile === "frisbee") {
+      throwHeldFrisbee();
       return;
     }
 
@@ -22345,6 +22629,10 @@ body.touch-mode-active #hud-bottom {
       return;
     }
 
+    if (code === "KeyR" && !e.repeat && !isMenuOpen() && !heldProp) {
+      if (tryCatchOrThrowFrisbee()) return;
+    }
+
     if (code === "KeyM" && !e.repeat) {
       const nextMuted = !audio.muted;
       audio.setMuted(nextMuted);
@@ -22868,6 +23156,9 @@ body.touch-mode-active #hud-bottom {
     } else if (active.id === "throw_mango") {
       text = "🥭 Throwable Mango — Left Click throw juicy Mango at people • Right Click 3× MANGO VOLLEY! • G drop";
       cls = "ready-grab";
+    } else if (active.id === "frisbee") {
+      text = "🥏 Neon Frisbee — Press [R] (or Left Click) to THROW! Catch incoming frisbees with [R] to play catch! • G drop";
+      cls = "ready-grab";
     }
 
     if (text !== lastStatusText) {
@@ -23386,6 +23677,125 @@ body.touch-mode-active #hud-bottom {
       if (hit) {
         thrownMangos.splice(i, 1);
       }
+    }
+
+    // Gliding Neon Frisbees (play catch with [R]!)
+    let catchableFrisbeeNear = false;
+    const localCatchId = mp ? mp.clientId : "solo";
+    for (let i = activeFrisbees.length - 1; i >= 0; i--) {
+      const f = activeFrisbees[i];
+      f.life -= dt;
+      if (f.catchGrace > 0) f.catchGrace = Math.max(0, f.catchGrace - dt);
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      const glideDrag = Math.pow(0.986, dt * 60);
+      f.vx *= glideDrag;
+      f.vy *= glideDrag;
+      const spd = Math.hypot(f.vx, f.vy);
+      f.spin += (6 + spd * 0.03) * dt;
+      f.z = Math.max(0.06, Math.min(0.75, 0.1 + (spd / 700) * 0.65));
+
+      if (spd > 150 && Math.random() < 0.5 && isOnSameFloor(f.floor, currentFloor)) {
+        pushParticle({
+          x: f.x,
+          y: f.y,
+          vx: (Math.random() - 0.5) * 20,
+          vy: (Math.random() - 0.5) * 20,
+          life: 0.24,
+          maxLife: 0.24,
+          size: 3.4,
+          color: Math.random() < 0.6 ? "#4cc9f0" : "#ffd166",
+        });
+      }
+
+      // Bounce off map borders
+      if (f.x < WALL_MARGIN + 18) {
+        f.x = WALL_MARGIN + 18;
+        f.vx = Math.abs(f.vx) * 0.72;
+        audio.playBoing();
+      } else if (f.x > WORLD_W - WALL_MARGIN - 18) {
+        f.x = WORLD_W - WALL_MARGIN - 18;
+        f.vx = -Math.abs(f.vx) * 0.72;
+        audio.playBoing();
+      }
+      if (f.y < WALL_MARGIN + 18) {
+        f.y = WALL_MARGIN + 18;
+        f.vy = Math.abs(f.vy) * 0.72;
+        audio.playBoing();
+      } else if (f.y > WORLD_H - WALL_MARGIN - 18) {
+        f.y = WORLD_H - WALL_MARGIN - 18;
+        f.vy = -Math.abs(f.vy) * 0.72;
+        audio.playBoing();
+      }
+
+      // Bounce off solid walls
+      for (let w = 0; w < presetWalls.length; w++) {
+        const wall = presetWalls[w];
+        const hw = wall.w * 0.5 + 16;
+        const hh = wall.h * 0.5 + 16;
+        const dxW = f.x - wall.x;
+        const dyW = f.y - wall.y;
+        if (Math.abs(dxW) < hw && Math.abs(dyW) < hh) {
+          if (hw - Math.abs(dxW) < hh - Math.abs(dyW)) {
+            f.x = wall.x + Math.sign(dxW || 1) * hw;
+            f.vx = -f.vx * 0.72;
+          } else {
+            f.y = wall.y + Math.sign(dyW || 1) * hh;
+            f.vy = -f.vy * 0.72;
+          }
+          audio.playBoing();
+          break;
+        }
+      }
+
+      // Playful bonk off NPCs!
+      if (!f.isRemote && spd > 140) {
+        for (let j = 0; j < props.length; j++) {
+          const p = props[j];
+          if (!p.isNpc || p.dead || p.exploded || !isOnSameFloor(p.floor, f.floor)) continue;
+          if (Math.hypot(p.x - f.x, p.y - f.y) < p.radius + 17) {
+            f.vx = -f.vx * 0.55;
+            f.vy = -f.vy * 0.55;
+            audio.playBoing();
+            addFloatingText(p.x, p.y - 30, "🥏 BONK!", "#4cc9f0");
+            break;
+          }
+        }
+      }
+
+      if (isOnSameFloor(f.floor, currentFloor) && !(f.throwerId === localCatchId && f.catchGrace > 0)) {
+        if (Math.hypot(f.x - player.x, f.y - player.y) <= 155) {
+          catchableFrisbeeNear = true;
+        }
+      }
+
+      // Gently land on the ground when out of momentum!
+      if (spd < 65 || f.life <= 0) {
+        activeFrisbees.splice(i, 1);
+        if (!f.isRemote) {
+          frisbeeRallyCount = 0;
+          const landed = createProp("frisbee", f.x, f.y, f.spin);
+          if (landed) {
+            landed.floor = f.floor || 0;
+            landed.spawnAnim = 1;
+            if (mp && mp.currentServer) {
+              landed.netId = `${mp.clientId}_${landed.uid}`;
+              mp.sendRoomEvent({
+                type: "spawn",
+                netId: landed.netId,
+                propId: "frisbee",
+                x: landed.x,
+                y: landed.y,
+                angle: landed.angle,
+                floor: landed.floor,
+              });
+            }
+          }
+        }
+      }
+    }
+    if (tcFrisbeeBtn) {
+      tcFrisbeeBtn.classList.toggle("catch-ready", catchableFrisbeeNear);
     }
 
     // Explosion craters & scorch marks disappear cleanly after 10 seconds!
@@ -28109,6 +28519,10 @@ body.touch-mode-active #hud-bottom {
         ctx.translate(player.radius + 7 + recoilShift, 6);
         Props.drawThrowMangoShape(ctx, 0.92);
         drawOrangeHand(-5, 6, 5.2);
+      } else if (active.id === "frisbee") {
+        ctx.translate(player.radius + 8 + recoilShift, 7);
+        Props.drawFrisbeeShape(ctx, 0.88);
+        drawOrangeHand(-6, 7, 5.2);
       }
       ctx.restore();
     }
@@ -28932,6 +29346,29 @@ body.touch-mode-active #hud-bottom {
       ctx.rotate(m.spin);
       Props.drawThrowMangoShape(ctx, 0.92);
       ctx.restore();
+    }
+
+    const drawLocalId = mp ? mp.clientId : "solo";
+    for (let i = 0; i < activeFrisbees.length; i++) {
+      const f = activeFrisbees[i];
+      if (!isOnSameFloor(f.floor, currentFloor)) continue;
+      const sc = 1 + (f.z || 0) * 0.32;
+      // Soft ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
+      ctx.beginPath();
+      ctx.arc(f.x + 4 + f.z * 14, f.y + 6 + f.z * 18, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(f.x, f.y - f.z * 14);
+      ctx.scale(sc, sc);
+      ctx.rotate(f.spin);
+      Props.drawFrisbeeShape(ctx, 1.0);
+      ctx.restore();
+
+      const canCatchNow = !(f.throwerId === drawLocalId && f.catchGrace > 0) && Math.hypot(f.x - player.x, f.y - player.y) <= 155;
+      if (canCatchNow && !isMenuOpen()) {
+        drawTag(f.x, f.y - f.z * 14 - 30, "Press [R] to CATCH! 🥏", "#ffffff", "rgba(0, 180, 216, 0.95)");
+      }
     }
 
     if (floatingTexts.length > 0) {
@@ -30451,6 +30888,8 @@ body.touch-mode-active #hud-bottom {
       Props.drawCrowbarShape(ctx, 0.92);
     } else if (weaponId === "throw_mango") {
       Props.drawThrowMangoShape(ctx, 0.9);
+    } else if (weaponId === "frisbee") {
+      Props.drawFrisbeeShape(ctx, 0.85);
     } else {
       Props.drawGravityGunShape(ctx, 0.85, false, 1);
     }
@@ -30965,6 +31404,32 @@ body.touch-mode-active #hud-bottom {
             });
           }
           if (isOnSameFloor(mFloor, currentFloor)) audio.playBombThrow();
+        } else if (evt.type === "frisbee_throw" && evt.fid) {
+          activeFrisbees.push({
+            fid: evt.fid,
+            x: Number(evt.x) || 0,
+            y: Number(evt.y) || 0,
+            vx: Number(evt.vx) || 0,
+            vy: Number(evt.vy) || 0,
+            z: 0.65,
+            spin: 0,
+            floor: evt.floor || 0,
+            throwerId: evt.throwerId || evt.id,
+            throwerName: evt.throwerName || evt.name || "Friend",
+            rally: Number(evt.rally) || 0,
+            catchGrace: 0,
+            life: 5.5,
+            isRemote: true,
+          });
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) audio.playFrisbeeThrow();
+        } else if (evt.type === "frisbee_catch" && evt.fid) {
+          const fIdx = activeFrisbees.findIndex((fr) => fr.fid === evt.fid);
+          if (fIdx !== -1) activeFrisbees.splice(fIdx, 1);
+          audio.playFrisbeeCatch();
+          const cx = Number(evt.x) || 0;
+          const cy = Number(evt.y) || 0;
+          spawnBurst(cx, cy, "#4cc9f0", 12, 0.9);
+          addFloatingText(cx, cy - 34, `🥏 ${evt.catcherName || "Friend"} CAUGHT IT! (×${evt.rally || 1})`, "#ffd166");
         } else if (evt.type === "beam") {
           if (isOnSameFloor(evt.floor || 0, currentFloor)) {
             toolBeams.push({
@@ -31333,6 +31798,14 @@ body.touch-mode-active #hud-bottom {
       e.stopPropagation();
       audio.ensureContext();
       if (!isMenuOpen()) dropActiveWeapon();
+    });
+  }
+  if (tcFrisbeeBtn) {
+    tcFrisbeeBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensureContext();
+      tryCatchOrThrowFrisbee();
     });
   }
   if (tcUndoBtn) {
