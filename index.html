@@ -1897,6 +1897,43 @@ kbd {
   color: #ffffff;
 }
 
+.bw-tab-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.bw-tab-btn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.bw-tab-btn:hover {
+  background: rgba(76, 201, 240, 0.16);
+  border-color: rgba(76, 201, 240, 0.55);
+}
+
+.bw-tab-btn.active {
+  background: linear-gradient(135deg, #4361ee, #4cc9f0);
+  border-color: #90e0ef;
+  color: #ffffff;
+}
+
+.bw-type-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+}
+
 .bw-quick-row {
   display: flex;
   align-items: center;
@@ -14873,7 +14910,9 @@ body.touch-mode-active .owner-admin-bar {
   let touchAutoAimTarget = null;
   let brainwashSourceNpcs = [];
   let brainwashPickedUids = [];
+  let brainwashPickedTypes = [];
   let brainwashPickedPriority = "order";
+  let brainwashActiveTab = "npcs"; // "npcs" | "types"
   let activeSpawnBlock = null;
   const splashTargets = new Set();
 
@@ -18726,6 +18765,7 @@ body.touch-mode-active .owner-admin-bar {
       brainwashMode: null,
       brainwashTargetUid: null,
       brainwashTargets: [],
+      brainwashTargetTypes: [],
       brainwashPriority: "order",
       isWeapon: Boolean(def.isWeapon),
       weaponId: def.weaponId || null,
@@ -19094,6 +19134,7 @@ body.touch-mode-active .owner-admin-bar {
             n.brainwashMode = null;
             n.brainwashTargetUid = null;
             n.brainwashTargets = [];
+            n.brainwashTargetTypes = [];
             n.brainwashPriority = "order";
             spawnBurst(n.x, n.y, "#90e0ef", 8, 0.8);
             cleared++;
@@ -19587,7 +19628,13 @@ body.touch-mode-active .owner-admin-bar {
     const primary = brainwashSourceNpcs[0];
     const sourceSetInit = new Set(brainwashSourceNpcs);
     const aliveIds = new Set(props.filter((p) => p.isNpc && !p.dead && !sourceSetInit.has(p)).map((p) => p.uid));
-    if (primary && primary.brainwashMode === "target") {
+    if (primary && primary.brainwashMode === "type") {
+      brainwashActiveTab = "types";
+      brainwashPickedTypes = Array.isArray(primary.brainwashTargetTypes) ? primary.brainwashTargetTypes.slice() : [];
+      brainwashPickedUids = [];
+      brainwashPickedPriority = primary.brainwashPriority || "nearest";
+    } else if (primary && primary.brainwashMode === "target") {
+      brainwashActiveTab = "npcs";
       const existingList =
         Array.isArray(primary.brainwashTargets) && primary.brainwashTargets.length > 0
           ? primary.brainwashTargets
@@ -19595,9 +19642,12 @@ body.touch-mode-active .owner-admin-bar {
             ? [primary.brainwashTargetUid]
             : [];
       brainwashPickedUids = existingList.filter((uid) => aliveIds.has(uid));
+      brainwashPickedTypes = [];
       brainwashPickedPriority = primary.brainwashPriority || "order";
     } else {
+      brainwashActiveTab = "npcs";
       brainwashPickedUids = [];
+      brainwashPickedTypes = [];
       brainwashPickedPriority = (primary && primary.brainwashPriority) || "order";
     }
     renderBrainwashMenu();
@@ -19660,6 +19710,33 @@ body.touch-mode-active .owner-admin-bar {
     modeSec.appendChild(modeRow);
     brainwashListEl.appendChild(modeSec);
 
+    // 1b. Tab Switcher: Specific NPCs vs Auto-Hunt NPC Type (tracks newly spawned NPCs too!)
+    const tabRow = document.createElement("div");
+    tabRow.className = "bw-tab-row";
+    const tabNpcs = document.createElement("button");
+    tabNpcs.type = "button";
+    tabNpcs.className = "bw-tab-btn" + (brainwashActiveTab === "npcs" ? " active" : "");
+    tabNpcs.textContent = "👥 Specific NPCs";
+    tabNpcs.addEventListener("click", (e) => {
+      e.stopPropagation();
+      brainwashActiveTab = "npcs";
+      audio.playPickup();
+      renderBrainwashMenu();
+    });
+    const tabTypes = document.createElement("button");
+    tabTypes.type = "button";
+    tabTypes.className = "bw-tab-btn" + (brainwashActiveTab === "types" ? " active" : "");
+    tabTypes.textContent = "🏷️ Hunt NPC Type (Auto)";
+    tabTypes.addEventListener("click", (e) => {
+      e.stopPropagation();
+      brainwashActiveTab = "types";
+      audio.playPickup();
+      renderBrainwashMenu();
+    });
+    tabRow.appendChild(tabNpcs);
+    tabRow.appendChild(tabTypes);
+    brainwashListEl.appendChild(tabRow);
+
     // 2. Free-For-All option (respects Nearest / Furthest / Lowest HP priority!)
     const ffaPriority = brainwashPickedPriority === "order" ? "nearest" : brainwashPickedPriority;
     const ffaBtn = document.createElement("button");
@@ -19673,12 +19750,14 @@ body.touch-mode-active .owner-admin-bar {
         src.brainwashMode = "any_npc";
         src.brainwashTargetUid = null;
         src.brainwashTargets = [];
+        src.brainwashTargetTypes = [];
         src.brainwashPriority = ffaPriority;
         shockwaves.push({ x: src.x, y: src.y, r: 8, maxR: 62, alpha: 0.85, color: "#f72585" });
       });
       input.brainwashMenuOpen = false;
       brainwashSourceNpcs = [];
       brainwashPickedUids = [];
+      brainwashPickedTypes = [];
       syncMenuVisibility();
       audio.playBrainwash();
       addFloatingText(primary.x, primary.y, `🧠 FFA (${getBwPriorityLabel(ffaPriority).toUpperCase()})!`, "#ff99c8");
@@ -19690,15 +19769,106 @@ body.touch-mode-active .owner-admin-bar {
     });
     brainwashListEl.appendChild(ffaBtn);
 
-    // 3. Multi-target NPC selection list (click multiple NPCs in order!)
-    if (otherNpcs.length === 0) {
+    if (brainwashActiveTab === "types") {
+      // 3A. Auto-Hunt NPC Types Tab (automatically targets existing AND newly spawned NPCs of selected types!)
+      const npcDefs = Props.catalog.filter(
+        (d) => d.isNpc && (!d.modId || equippedMods.has(d.modId))
+      );
+      const aliveCountByType = {};
+      for (let i = 0; i < otherNpcs.length; i++) {
+        const tid = otherNpcs[i].typeId;
+        aliveCountByType[tid] = (aliveCountByType[tid] || 0) + 1;
+      }
+
+      const quickRow = document.createElement("div");
+      quickRow.className = "bw-quick-row";
+      const qLabel = document.createElement("span");
+      qLabel.className = "bw-section-label";
+      qLabel.textContent = `🏷️ Auto-Attack NPC Types (${brainwashPickedTypes.length} selected • tracks new spawns!)`;
+      const qBtns = document.createElement("div");
+      qBtns.className = "bw-quick-btns";
+
+      const clrTypesBtn = document.createElement("button");
+      clrTypesBtn.type = "button";
+      clrTypesBtn.className = "bw-mini-btn";
+      clrTypesBtn.textContent = "Clear";
+      clrTypesBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        brainwashPickedTypes = [];
+        audio.playPickup();
+        renderBrainwashMenu();
+      });
+      qBtns.appendChild(clrTypesBtn);
+      quickRow.appendChild(qLabel);
+      quickRow.appendChild(qBtns);
+      brainwashListEl.appendChild(quickRow);
+
+      npcDefs.forEach((npcDef) => {
+        const pickIdx = brainwashPickedTypes.indexOf(npcDef.id);
+        const isPicked = pickIdx !== -1;
+        const aliveCnt = aliveCountByType[npcDef.id] || 0;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bw-option" + (isPicked ? " picked" : "");
+
+        const left = document.createElement("div");
+        left.className = "bw-left";
+
+        const thumb = document.createElement("canvas");
+        thumb.className = "bw-type-thumb";
+        Props.renderThumbnail(npcDef, thumb);
+
+        const textWrap = document.createElement("div");
+        const nameEl = document.createElement("div");
+        nameEl.className = "bw-name";
+        nameEl.textContent = npcDef.name;
+        const subEl = document.createElement("div");
+        subEl.className = "bw-sub";
+        subEl.textContent =
+          aliveCnt > 0
+            ? `${aliveCnt} alive now • auto-attacks newly spawned ones too!`
+            : "0 alive right now • will auto-attack as soon as you spawn one!";
+
+        textWrap.appendChild(nameEl);
+        textWrap.appendChild(subEl);
+        left.appendChild(thumb);
+        left.appendChild(textWrap);
+
+        const right = document.createElement("div");
+        right.className = "bw-right";
+        if (isPicked) {
+          const badge = document.createElement("span");
+          badge.className = "bw-order-badge";
+          badge.textContent = `#${pickIdx + 1}`;
+          right.appendChild(badge);
+        } else {
+          right.textContent = "+ Auto";
+        }
+
+        btn.appendChild(left);
+        btn.appendChild(right);
+
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = brainwashPickedTypes.indexOf(npcDef.id);
+          if (idx === -1) brainwashPickedTypes.push(npcDef.id);
+          else brainwashPickedTypes.splice(idx, 1);
+          audio.playPickup();
+          renderBrainwashMenu();
+        });
+
+        brainwashListEl.appendChild(btn);
+      });
+    } else if (otherNpcs.length === 0) {
       const empty = document.createElement("div");
       empty.className = "bw-empty";
       empty.textContent = isMulti
-        ? "All alive NPCs are in this selection — pick Free-For-All above to make them fight each other!"
-        : "No other NPCs in the world yet — press Q → NPCs to spawn another NPC so they can fight!";
+        ? "All alive NPCs are in this selection — switch to 'Hunt NPC Type' or pick Free-For-All above!"
+        : "No other NPCs alive yet — switch to '🏷️ Hunt NPC Type (Auto)' above to pre-pick an NPC type, or press Q to spawn more!";
       brainwashListEl.appendChild(empty);
     } else {
+      // 3B. Multi-target Specific NPCs list (click multiple NPCs in order!)
       const quickRow = document.createElement("div");
       quickRow.className = "bw-quick-row";
       const qLabel = document.createElement("span");
@@ -19803,11 +19973,13 @@ body.touch-mode-active .owner-admin-bar {
           src.brainwashMode = null;
           src.brainwashTargetUid = null;
           src.brainwashTargets = [];
+          src.brainwashTargetTypes = [];
           src.brainwashPriority = "order";
         });
         input.brainwashMenuOpen = false;
         brainwashSourceNpcs = [];
         brainwashPickedUids = [];
+        brainwashPickedTypes = [];
         syncMenuVisibility();
         audio.playToolZap();
         showToast(isMulti ? `Cleared brainwash on ${sources.length} NPCs` : `Cleared brainwash on ${primary.name} #${primary.uid}`);
@@ -19815,47 +19987,92 @@ body.touch-mode-active .owner-admin-bar {
       brainwashListEl.appendChild(resetBtn);
     }
 
-    // 4. Sticky Bottom Apply Button for Multi-Target Hit List!
-    if (brainwashFooterEl && otherNpcs.length > 0) {
-      const applyBtn = document.createElement("button");
-      applyBtn.type = "button";
-      applyBtn.className = "bw-apply-btn";
-      const cnt = brainwashPickedUids.length;
-      applyBtn.disabled = cnt === 0;
-      applyBtn.textContent =
-        cnt === 0
-          ? "👆 Click NPCs above to add targets"
-          : `🧠 ATTACK ${cnt} TARGET${cnt > 1 ? "S" : ""} • ${getBwPriorityLabel(brainwashPickedPriority)}`;
-      applyBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (brainwashPickedUids.length === 0) return;
-        const chosenList = brainwashPickedUids.slice();
-        const chosenPriority = brainwashPickedPriority;
-        sources.forEach((src) => {
-          src.brainwashMode = "target";
-          src.brainwashTargets = chosenList.slice();
-          src.brainwashTargetUid = chosenList[0];
-          src.brainwashPriority = chosenPriority;
-          shockwaves.push({ x: src.x, y: src.y, r: 8, maxR: 62, alpha: 0.85, color: "#f72585" });
+    // 4. Sticky Bottom Apply Button (for either Specific NPCs or Auto-Hunt NPC Types!)
+    if (brainwashFooterEl) {
+      if (brainwashActiveTab === "types") {
+        const applyBtn = document.createElement("button");
+        applyBtn.type = "button";
+        applyBtn.className = "bw-apply-btn";
+        const cnt = brainwashPickedTypes.length;
+        applyBtn.disabled = cnt === 0;
+        applyBtn.textContent =
+          cnt === 0
+            ? "👆 Pick 1 or more NPC types above"
+            : `🏷️ AUTO-HUNT ${cnt} NPC TYPE${cnt > 1 ? "S" : ""} • ${getBwPriorityLabel(brainwashPickedPriority)}`;
+        applyBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (brainwashPickedTypes.length === 0) return;
+          const chosenTypes = brainwashPickedTypes.slice();
+          const chosenPriority = brainwashPickedPriority;
+          const typeNames = chosenTypes
+            .map((tid) => (Props.byId[tid] ? Props.byId[tid].name : tid))
+            .slice(0, 3)
+            .join(", ");
+          sources.forEach((src) => {
+            src.brainwashMode = "type";
+            src.brainwashTargetTypes = chosenTypes.slice();
+            src.brainwashTargets = [];
+            src.brainwashTargetUid = null;
+            src.brainwashPriority = chosenPriority;
+            shockwaves.push({ x: src.x, y: src.y, r: 8, maxR: 62, alpha: 0.85, color: "#4cc9f0" });
+          });
+          input.brainwashMenuOpen = false;
+          brainwashSourceNpcs = [];
+          brainwashPickedUids = [];
+          brainwashPickedTypes = [];
+          syncMenuVisibility();
+          audio.playBrainwash();
+          addFloatingText(primary.x, primary.y, `🏷️ AUTO-HUNT ON!`, "#90e0ef");
+          showToast(
+            isMulti
+              ? `🧠 ${sources.length} NPCs will auto-hunt ${typeNames} (even newly spawned ones • ${getBwPriorityLabel(chosenPriority)})!`
+              : `🧠 ${primary.name} #${primary.uid} will auto-hunt ${typeNames} (even newly spawned ones • ${getBwPriorityLabel(chosenPriority)})!`
+          );
         });
-        input.brainwashMenuOpen = false;
-        brainwashSourceNpcs = [];
-        brainwashPickedUids = [];
-        syncMenuVisibility();
-        audio.playBrainwash();
-        addFloatingText(
-          primary.x,
-          primary.y,
-          chosenList.length > 1 ? `🧠 HUNTING ${chosenList.length} TARGETS!` : "🧠 BRAINWASHED!",
-          "#ff99c8"
-        );
-        showToast(
-          isMulti
-            ? `🧠 ${sources.length} NPCs are hunting ${chosenList.length} target${chosenList.length > 1 ? "s" : ""} (${getBwPriorityLabel(chosenPriority)})!`
-            : `🧠 ${primary.name} #${primary.uid} is hunting ${chosenList.length} target${chosenList.length > 1 ? "s" : ""} (${getBwPriorityLabel(chosenPriority)})!`
-        );
-      });
-      brainwashFooterEl.appendChild(applyBtn);
+        brainwashFooterEl.appendChild(applyBtn);
+      } else if (otherNpcs.length > 0) {
+        const applyBtn = document.createElement("button");
+        applyBtn.type = "button";
+        applyBtn.className = "bw-apply-btn";
+        const cnt = brainwashPickedUids.length;
+        applyBtn.disabled = cnt === 0;
+        applyBtn.textContent =
+          cnt === 0
+            ? "👆 Click NPCs above to add targets"
+            : `🧠 ATTACK ${cnt} TARGET${cnt > 1 ? "S" : ""} • ${getBwPriorityLabel(brainwashPickedPriority)}`;
+        applyBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (brainwashPickedUids.length === 0) return;
+          const chosenList = brainwashPickedUids.slice();
+          const chosenPriority = brainwashPickedPriority;
+          sources.forEach((src) => {
+            src.brainwashMode = "target";
+            src.brainwashTargets = chosenList.slice();
+            src.brainwashTargetUid = chosenList[0];
+            src.brainwashTargetTypes = [];
+            src.brainwashPriority = chosenPriority;
+            shockwaves.push({ x: src.x, y: src.y, r: 8, maxR: 62, alpha: 0.85, color: "#f72585" });
+          });
+          input.brainwashMenuOpen = false;
+          brainwashSourceNpcs = [];
+          brainwashPickedUids = [];
+          brainwashPickedTypes = [];
+          syncMenuVisibility();
+          audio.playBrainwash();
+          addFloatingText(
+            primary.x,
+            primary.y,
+            chosenList.length > 1 ? `🧠 HUNTING ${chosenList.length} TARGETS!` : "🧠 BRAINWASHED!",
+            "#ff99c8"
+          );
+          showToast(
+            isMulti
+              ? `🧠 ${sources.length} NPCs are hunting ${chosenList.length} target${chosenList.length > 1 ? "s" : ""} (${getBwPriorityLabel(chosenPriority)})!`
+              : `🧠 ${primary.name} #${primary.uid} is hunting ${chosenList.length} target${chosenList.length > 1 ? "s" : ""} (${getBwPriorityLabel(chosenPriority)})!`
+          );
+        });
+        brainwashFooterEl.appendChild(applyBtn);
+      }
     }
   }
 
@@ -27373,6 +27590,39 @@ body.touch-mode-active .owner-admin-bar {
       npc.brainwashMode = null;
       npc.brainwashTargetUid = null;
       npc.brainwashTargets = [];
+    } else if (npc.brainwashMode === "type") {
+      // 🏷️ Auto-Hunt NPC Type(s): stays active forever and locks onto newly spawned NPCs of matching types!
+      const types = Array.isArray(npc.brainwashTargetTypes) ? npc.brainwashTargetTypes : [];
+      if (types.length > 0) {
+        const prio = npc.brainwashPriority || "order";
+        if (prio === "order") {
+          for (let t = 0; t < types.length; t++) {
+            const wantType = types[t];
+            const ofType = [];
+            for (let i = 0; i < props.length; i++) {
+              const p = props[i];
+              if (p === npc || !p.isNpc || p.dead) continue;
+              if (p.typeId === wantType) ofType.push(p);
+            }
+            if (ofType.length > 0) {
+              const best = pickBrainwashTargetFromList(npc, ofType, "nearest");
+              if (best) return { kind: "npc", entity: best };
+            }
+          }
+        } else {
+          const typeSet = new Set(types);
+          const candidates = [];
+          for (let i = 0; i < props.length; i++) {
+            const p = props[i];
+            if (p === npc || !p.isNpc || p.dead) continue;
+            if (typeSet.has(p.typeId)) candidates.push(p);
+          }
+          const best = pickBrainwashTargetFromList(npc, candidates, prio);
+          if (best) return { kind: "npc", entity: best };
+        }
+      }
+      // Stay in "type" mode waiting patiently until a new NPC of that type spawns!
+      return null;
     } else if (npc.brainwashMode === "any_npc") {
       const candidates = [];
       for (let i = 0; i < props.length; i++) {
