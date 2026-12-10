@@ -2908,20 +2908,60 @@ body.touch-mode-active #hud-bottom {
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.unlocked = false;
       this.humOsc = null;
       this.humGain = null;
       this.lastImpactTime = 0;
+
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        const onGesture = () => {
+          this.unlock();
+        };
+        window.addEventListener("pointerdown", onGesture, true);
+        window.addEventListener("touchstart", onGesture, { capture: true, passive: true });
+        window.addEventListener("touchend", onGesture, { capture: true, passive: true });
+        window.addEventListener("mousedown", onGesture, true);
+        window.addEventListener("keydown", onGesture, true);
+        if (typeof document !== "undefined") {
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && this.ctx && !this.muted && this.ctx.state !== "running") {
+              this.ctx.resume().catch(() => {});
+            }
+          });
+        }
+      }
+    }
+
+    unlock() {
+      if (this.muted) return null;
+      const ctx = this.ensureContext();
+      if (!ctx) return null;
+      if (!this.unlocked) {
+        try {
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+          this.unlocked = true;
+        } catch (_) {}
+      }
+      return ctx;
     }
 
     ensureContext() {
       if (this.muted) return null;
-      if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!this.ctx || this.ctx.state === "closed") {
         this.ctx = new AudioCtx();
+        this.unlocked = false;
       }
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== "running") {
+        try {
+          const p = this.ctx.resume();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        } catch (_) {}
       }
       return this.ctx;
     }
@@ -2930,6 +2970,8 @@ body.touch-mode-active #hud-bottom {
       this.muted = flag;
       if (flag) {
         this.stopHum();
+      } else {
+        this.unlock();
       }
     }
 
