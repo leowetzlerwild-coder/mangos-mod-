@@ -13602,6 +13602,8 @@ body.touch-mode-active #hud-bottom {
   let mpSyncTimer = 0;
   let mpIdleTimer = 0;
   let mpWorldSyncTimer = 0;
+  let mpMoveSyncTimer = 0;
+  const recentlyRemovedNetIds = new Map();
   let mpLastSentKey = "";
   let isRemoteSyncEvent = false;
   let createServerPvpEnabled = true;
@@ -16122,6 +16124,7 @@ body.touch-mode-active #hud-bottom {
     const cFloor = crate.floor || 0;
     const idx = props.indexOf(crate);
     if (idx !== -1) props.splice(idx, 1);
+    broadcastPropRemove(crate);
     if (heldProp === crate) {
       heldProp = null;
       throwHistory.length = 0;
@@ -17111,6 +17114,8 @@ body.touch-mode-active #hud-bottom {
       uid: nextPropId++,
       netId: null,
       syncedFromHost: false,
+      localAuthTimer: 0,
+      remoteHoldTimer: 0,
       typeId: def.id,
       name: def.name,
       shape: def.shape,
@@ -17755,6 +17760,7 @@ body.touch-mode-active #hud-bottom {
         const idx = props.indexOf(t);
         if (idx !== -1) {
           props.splice(idx, 1);
+          broadcastPropRemove(t);
           if (heldProp === t) {
             heldProp = null;
             throwHistory.length = 0;
@@ -18118,6 +18124,7 @@ body.touch-mode-active #hud-bottom {
     const pFloor = pinata.floor || 0;
     const idx = props.indexOf(pinata);
     if (idx !== -1) props.splice(idx, 1);
+    broadcastPropRemove(pinata);
     if (heldProp === pinata) {
       heldProp = null;
       throwHistory.length = 0;
@@ -18179,6 +18186,7 @@ body.touch-mode-active #hud-bottom {
     const cy = crate.y;
     const idx = props.indexOf(crate);
     if (idx !== -1) props.splice(idx, 1);
+    broadcastPropRemove(crate);
     if (heldProp === crate) {
       heldProp = null;
       throwHistory.length = 0;
@@ -18230,6 +18238,7 @@ body.touch-mode-active #hud-bottom {
   function eatFood(foodProp) {
     const idx = props.indexOf(foodProp);
     if (idx !== -1) props.splice(idx, 1);
+    broadcastPropRemove(foodProp);
     if (heldProp === foodProp) {
       heldProp = null;
       throwHistory.length = 0;
@@ -18474,6 +18483,7 @@ body.touch-mode-active #hud-bottom {
 
       const idx = props.indexOf(obj);
       if (idx !== -1) props.splice(idx, 1);
+      broadcastPropRemove(obj);
       if (heldProp === obj) {
         heldProp = null;
         throwHistory.length = 0;
@@ -18516,6 +18526,18 @@ body.touch-mode-active #hud-bottom {
       dropped.vx = Math.cos(player.angle) * 240;
       dropped.vy = Math.sin(player.angle) * 240;
       dropped.angVel = (Math.random() - 0.5) * 6;
+      if (mp && mp.currentServer) {
+        dropped.netId = `${mp.clientId}_${dropped.uid}`;
+        mp.sendRoomEvent({
+          type: "spawn",
+          netId: dropped.netId,
+          propId: item.id,
+          x: dropped.x,
+          y: dropped.y,
+          angle: dropped.angle,
+          floor: dropped.floor || 0,
+        });
+      }
     }
     audio.playRelease();
     showToast(`Dropped ${item.name}`);
@@ -18535,16 +18557,30 @@ body.touch-mode-active #hud-bottom {
     audio.playBatSwing();
 
     const pScale = 1 + player.z * 0.44;
+    const swingRad = (spec.id === "neon_saber" ? 64 : 56) * pScale;
+    const swingCol = spec.arcColor || "#ffe8b6";
     swingArcs.push({
       x: player.x,
       y: player.y,
       angle: player.angle,
-      radius: (spec.id === "neon_saber" ? 64 : 56) * pScale,
+      radius: swingRad,
       dir: player.batSwingDir,
-      color: spec.arcColor || "#ffe8b6",
+      color: swingCol,
       life: 0.16,
       maxLife: 0.16,
     });
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({
+        type: "swing",
+        x: Math.round(player.x),
+        y: Math.round(player.y),
+        angle: Number(player.angle.toFixed(2)),
+        radius: Math.round(swingRad),
+        dir: player.batSwingDir,
+        color: swingCol,
+        floor: currentFloor,
+      });
+    }
 
     let hitSomething = false;
     let firstHitX = null;
@@ -20248,6 +20284,23 @@ body.touch-mode-active #hud-bottom {
     });
 
     spawnBurst(muzzleX, muzzleY, spec.isLaser ? "#38bdf8" : "#ffe066", spec.sniperTrail || spec.pellets ? 10 : 5, spec.sniperTrail || spec.pellets ? 1.2 : 0.7);
+    if (mp && mp.currentServer) {
+      mp.sendRoomEvent({
+        type: "shot",
+        x: Math.round(muzzleX),
+        y: Math.round(muzzleY),
+        angle: Number(player.angle.toFixed(3)),
+        weaponId: spec.id,
+        color: spec.tracerColor || "#ffe066",
+        isSniper: Boolean(spec.sniperTrail),
+        isLaser: Boolean(spec.isLaser),
+        pellets: pelletCount,
+        spread: spec.spread || 0,
+        bulletSpeed: spec.bulletSpeed || 1400,
+        tracerWidth: spec.tracerWidth || 2.5,
+        floor: currentFloor,
+      });
+    }
     if (spec.isLaser) audio.playLaserPew();
     else if (spec.id === "sniper_rifle") audio.playSniperShot();
     else if (spec.id === "shotgun" || spec.id === "golden_shotgun") audio.playShotgun();
@@ -20628,6 +20681,7 @@ body.touch-mode-active #hud-bottom {
 
     const idx = props.indexOf(barrel);
     if (idx !== -1) props.splice(idx, 1);
+    broadcastPropRemove(barrel);
 
     if (heldProp === barrel) {
       heldProp = null;
@@ -20707,6 +20761,8 @@ body.touch-mode-active #hud-bottom {
     }
 
     throwHistory.length = 0;
+    prop.localAuthTimer = 0.75;
+    broadcastPropMove(prop, false);
   }
 
   function isSprinting() {
@@ -21811,6 +21867,7 @@ body.touch-mode-active #hud-bottom {
         const idx = props.indexOf(target);
         if (idx !== -1) {
           props.splice(idx, 1);
+          broadcastPropRemove(target);
           if (heldProp === target) {
             heldProp = null;
             throwHistory.length = 0;
@@ -21935,6 +21992,8 @@ body.touch-mode-active #hud-bottom {
         camera.shake = Math.min(10, camera.shake + 7);
         heldProp = null;
         throwHistory.length = 0;
+        target.localAuthTimer = 0.85;
+        broadcastPropMove(target, false);
         audio.playPunt();
       }
     }
@@ -22429,6 +22488,12 @@ body.touch-mode-active #hud-bottom {
           if (p.isWeapon || b.hitIds.has(p.uid)) continue;
           if (!isOnSameFloor(p.floor, bFloor)) continue;
           if (Physics.pointInProp(b.x, b.y, p, 3)) {
+            if (b.owner === "remote_fx") {
+              spawnBurst(b.x, b.y, b.tracerColor || "#ffe066", 5, 0.7);
+              if (b.sniperTrail) sniperTrails.push({ x1: b.startX, y1: b.startY, x2: b.x, y2: b.y, life: 0.36, maxLife: 0.36 });
+              removed = true;
+              break;
+            }
             b.hitIds.add(p.uid);
 
             // Pop a balloon if the shot hits a ballooned prop!
@@ -25245,6 +25310,24 @@ body.touch-mode-active #hud-bottom {
         rp.angle += angleDiff(rp.tangle, rp.angle) * lerpAmt;
         if (rp.chatTimer > 0) rp.chatTimer = Math.max(0, rp.chatTimer - dt);
         if (rp.hitFlash > 0) rp.hitFlash = Math.max(0, rp.hitFlash - dt);
+        if (rp.swingTimer > 0) rp.swingTimer = Math.max(0, rp.swingTimer - dt);
+        if (rp.muzzleFlash > 0) rp.muzzleFlash = Math.max(0, rp.muzzleFlash - dt);
+        if (rp.recoil > 0) rp.recoil = Math.max(0, rp.recoil - dt * 36);
+      }
+      for (let i = 0; i < props.length; i++) {
+        if (props[i].localAuthTimer > 0) props[i].localAuthTimer = Math.max(0, props[i].localAuthTimer - dt);
+        if (props[i].remoteHoldTimer > 0) props[i].remoteHoldTimer = Math.max(0, props[i].remoteHoldTimer - dt);
+      }
+      // Stream live Gravity Gun / Driving Vehicle prop positions to everyone so iPad & PC both see everything moving!
+      const movingProp = heldProp || player.drivingKart;
+      if (movingProp) {
+        mpMoveSyncTimer -= dt;
+        if (mpMoveSyncTimer <= 0) {
+          mpMoveSyncTimer = 0.065;
+          broadcastPropMove(movingProp, Boolean(heldProp && movingProp === heldProp));
+        }
+      } else {
+        mpMoveSyncTimer = 0;
       }
       mpSyncTimer -= dt;
       mpIdleTimer -= dt;
@@ -29373,6 +29456,31 @@ body.touch-mode-active #hud-bottom {
     }
   }
 
+  function broadcastPropRemove(prop) {
+    if (!prop || !mp || !mp.currentServer) return;
+    const nid = prop.netId;
+    if (!nid) return;
+    recentlyRemovedNetIds.set(nid, Date.now() + 2000);
+    mp.sendRoomEvent({ type: "prop_remove", netId: nid });
+  }
+
+  function broadcastPropMove(prop, held = false) {
+    if (!prop || !mp || !mp.currentServer) return;
+    if (!prop.netId) prop.netId = `${mp.clientId}_${prop.uid}`;
+    mp.sendRoomEvent({
+      type: "prop_move",
+      netId: prop.netId,
+      x: Math.round(prop.x),
+      y: Math.round(prop.y),
+      vx: Math.round(prop.vx || 0),
+      vy: Math.round(prop.vy || 0),
+      angle: Number((prop.angle || 0).toFixed(2)),
+      z: Number((prop.z || 0).toFixed(2)),
+      held: Boolean(held),
+      floor: prop.floor || 0,
+    });
+  }
+
   function sendNpcHitToRemotePlayer(rp, amount, kbVx = 0, kbVy = 0, npcName = "Enemy", scpRole = null) {
     if (!rp || !mp || !mp.currentServer || !mp.currentServer.isHost) return;
     mp.sendRoomEvent({
@@ -29435,6 +29543,10 @@ body.touch-mode-active #hud-bottom {
       setWorldPreset(snap.mapId, true);
     }
     const list = Array.isArray(snap.props) ? snap.props : [];
+    const nowMs = Date.now();
+    for (const [k, exp] of recentlyRemovedNetIds.entries()) {
+      if (nowMs > exp) recentlyRemovedNetIds.delete(k);
+    }
     const seen = new Set();
     const byNetId = new Map();
     for (let i = 0; i < props.length; i++) {
@@ -29445,6 +29557,7 @@ body.touch-mode-active #hud-bottom {
       const entry = list[i];
       if (!Array.isArray(entry) || entry.length < 5) continue;
       const [netId, typeId, x, y, ang, fl, sc, fr, hpVal, scpSt] = entry;
+      if (recentlyRemovedNetIds.has(netId)) continue;
       seen.add(netId);
       let existing = byNetId.get(netId);
       if (!existing) {
@@ -29463,7 +29576,7 @@ body.touch-mode-active #hud-bottom {
           }
           byNetId.set(netId, existing);
         }
-      } else if (existing !== heldProp && existing !== player.drivingKart) {
+      } else if (existing !== heldProp && existing !== player.drivingKart && (existing.localAuthTimer || 0) <= 0) {
         const dist = Math.hypot(x - existing.x, y - existing.y);
         if (dist > 150) {
           existing.x = x;
@@ -29656,6 +29769,24 @@ body.touch-mode-active #hud-bottom {
       Props.drawGrapplingHookShape(ctx, 0.88);
     } else if (weaponId === "portal_gun") {
       Props.drawPortalGunShape(ctx, 0.88);
+    } else if (weaponId === "mjolnir") {
+      Props.drawMjolnirShape(ctx, 0.88);
+    } else if (weaponId === "dino_club") {
+      Props.drawDinoClubShape(ctx, 0.88);
+    } else if (weaponId === "golden_shotgun") {
+      Props.drawGoldenShotgunShape(ctx, 0.86);
+    } else if (weaponId === "plasma_rifle") {
+      Props.drawPlasmaRifleShape(ctx, 0.86);
+    } else if (weaponId === "freeze_ray") {
+      Props.drawFreezeRayShape(ctx, 0.88);
+    } else if (weaponId === "blackhole_gun") {
+      Props.drawBlackHoleGunShape(ctx, 0.86);
+    } else if (weaponId === "mango_cannon") {
+      Props.drawMangoCannonShape(ctx, 0.86);
+    } else if (weaponId === "fire_extinguisher") {
+      Props.drawFireExtinguisherShape(ctx, 0.86);
+    } else if (weaponId === "gasoline_can") {
+      Props.drawGasolineCanShape(ctx, 0.86);
     } else {
       Props.drawGravityGunShape(ctx, 0.85, false, 1);
     }
@@ -29680,6 +29811,24 @@ body.touch-mode-active #hud-bottom {
         ctx.stroke();
       }
 
+      // Remote Gravity Gun Beam if this player is carrying a prop!
+      if (rp.holdingNetId) {
+        const heldObj = props.find((pr) => pr.netId === rp.holdingNetId && !pr.exploded && !pr.dead);
+        if (heldObj) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 191, 71, 0.72)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(rp.x + Math.cos(rp.angle) * 26, rp.y + Math.sin(rp.angle) * 26);
+          ctx.lineTo(heldObj.x, heldObj.y);
+          ctx.stroke();
+          ctx.strokeStyle = "#fff3b0";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       // Soft drop shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
       ctx.beginPath();
@@ -29691,10 +29840,28 @@ body.touch-mode-active #hud-bottom {
       ctx.scale(sc, sc);
       ctx.rotate(rp.angle + (rp.dance ? Math.sin(timeSec * 15) * 0.5 : 0));
 
-      // Held weapon
+      // Held weapon (with live melee swing rotation & gun muzzle flash!)
       ctx.save();
-      ctx.translate(r + 10, 4);
+      const isMeleeWep = rp.weapon === "baseball_bat" || rp.weapon === "neon_saber" || rp.weapon === "mjolnir" || rp.weapon === "dino_club";
+      if (isMeleeWep && rp.swingTimer > 0) {
+        const prog = 1 - rp.swingTimer / 0.22;
+        const swAng = (-1.35 + prog * 2.7) * (rp.swingDir || 1);
+        ctx.rotate(swAng);
+        ctx.translate(r + 14, 4 * (rp.swingDir || 1));
+      } else {
+        ctx.translate(r + 10 - (rp.recoil || 0), 4);
+      }
       drawRemoteWeapon(rp.weapon);
+      if (rp.muzzleFlash > 0) {
+        ctx.fillStyle = "rgba(255, 224, 102, 0.9)";
+        ctx.beginPath();
+        ctx.arc(26, 0, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(26, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
       // Player body circle in their unique multiplayer color!
@@ -29825,6 +29992,102 @@ body.touch-mode-active #hud-bottom {
       onRoomEvent: (evt) => {
         if ((evt.type === "join" || evt.type === "request_sync") && mp && mp.currentServer && mp.currentServer.isHost) {
           mp.sendWorldSnapshot(buildHostWorldSnapshot());
+        } else if (evt.type === "prop_move" && evt.netId) {
+          const rp = mp ? mp.remotePlayers.get(evt.id) : null;
+          if (rp) rp.holdingNetId = evt.held ? evt.netId : null;
+          const target = props.find((pr) => pr.netId === evt.netId);
+          if (target && target !== heldProp && target !== player.drivingKart) {
+            target.x = Number(evt.x) || target.x;
+            target.y = Number(evt.y) || target.y;
+            target.vx = Number(evt.vx) || 0;
+            target.vy = Number(evt.vy) || 0;
+            target.angle = Number(evt.angle) || target.angle;
+            target.z = Number(evt.z) || 0;
+            target.floor = evt.floor || target.floor || 0;
+            target.frozen = false;
+            target.remoteHoldTimer = evt.held ? 0.28 : 0;
+            if (!evt.held && Math.hypot(target.vx, target.vy) > 220) {
+              target.flingGlide = 0.55;
+            }
+          }
+        } else if (evt.type === "prop_remove" && evt.netId) {
+          recentlyRemovedNetIds.set(evt.netId, Date.now() + 2000);
+          const idx = props.findIndex((pr) => pr.netId === evt.netId);
+          if (idx !== -1) {
+            const rem = props[idx];
+            props.splice(idx, 1);
+            if (heldProp === rem) {
+              heldProp = null;
+              throwHistory.length = 0;
+              audio.stopHum();
+            }
+            if (hoveredProp === rem) hoveredProp = null;
+            if (nearbyInteractable === rem) nearbyInteractable = null;
+            clearSupportReferences(rem);
+            updatePropCount();
+          }
+        } else if (evt.type === "swing") {
+          const rp = mp ? mp.remotePlayers.get(evt.id) : null;
+          if (rp) {
+            rp.swingTimer = 0.22;
+            rp.swingDir = evt.dir || 1;
+          }
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) {
+            swingArcs.push({
+              x: Number(evt.x) || 0,
+              y: Number(evt.y) || 0,
+              angle: Number(evt.angle) || 0,
+              radius: Number(evt.radius) || 56,
+              dir: evt.dir || 1,
+              color: evt.color || "#ffe8b6",
+              life: 0.16,
+              maxLife: 0.16,
+            });
+            audio.playBatSwing();
+          }
+        } else if (evt.type === "shot") {
+          const rp = mp ? mp.remotePlayers.get(evt.id) : null;
+          if (rp) {
+            rp.muzzleFlash = 0.085;
+            rp.recoil = evt.isSniper || (evt.pellets || 1) > 1 ? 8 : 4.5;
+          }
+          if (isOnSameFloor(evt.floor || 0, currentFloor)) {
+            const sx = Number(evt.x) || 0;
+            const sy = Number(evt.y) || 0;
+            const baseAng = Number(evt.angle) || 0;
+            const pellets = Math.min(12, Math.max(1, Number(evt.pellets) || 1));
+            const spread = Number(evt.spread) || 0;
+            const spd = Number(evt.bulletSpeed) || 1450;
+            for (let k = 0; k < pellets; k++) {
+              const a = baseAng + (Math.random() - 0.5) * spread;
+              bullets.push({
+                owner: "remote_fx",
+                ownerUid: null,
+                x: sx,
+                y: sy,
+                startX: sx,
+                startY: sy,
+                prevX: sx,
+                prevY: sy,
+                vx: Math.cos(a) * spd,
+                vy: Math.sin(a) * spd,
+                damage: 0,
+                knockback: 0,
+                tracerColor: evt.color || "#ffe066",
+                tracerWidth: Number(evt.tracerWidth) || 2.5,
+                pierce: false,
+                sniperTrail: Boolean(evt.isSniper),
+                hitIds: new Set(),
+                life: pellets > 1 ? 0.45 : 1.1,
+                floor: evt.floor || 0,
+              });
+            }
+            spawnBurst(sx, sy, evt.isLaser ? "#38bdf8" : "#ffe066", pellets > 1 || evt.isSniper ? 8 : 4, 0.85);
+            if (evt.isLaser) audio.playLaserPew();
+            else if (evt.isSniper) audio.playSniperShot();
+            else if (pellets > 1) audio.playShotgun();
+            else audio.playAssaultShot();
+          }
         } else if (evt.type === "spawn" && evt.propId && Props.byId[evt.propId]) {
           if (evt.netId && props.some((pr) => pr.netId === evt.netId)) return;
           const p = createProp(evt.propId, Number(evt.x) || 1200, Number(evt.y) || 900, Number(evt.angle) || 0);
