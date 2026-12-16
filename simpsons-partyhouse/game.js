@@ -114,9 +114,33 @@
   const abTauntIcon = document.getElementById("ab-taunt-icon");
   const abTauntName = document.getElementById("ab-taunt-name");
   const abTauntCd = document.getElementById("ab-taunt-cd");
-  const abInteractIcon = document.getElementById("ab-interact-icon");
-  const abInteractName = document.getElementById("ab-interact-name");
-  const abInteractCd = document.getElementById("ab-interact-cd");
+
+  // ================= ITEM IMAGES (SPLIT FROM UPLOADED SHEET) =================
+  const ITEM_SRCS = {
+    skateboard: "assets/items/skateboard.png",
+    donut: "assets/items/donut.png",
+    squishee: "assets/items/squishee.png",
+    slingshot: "assets/items/slingshot.png",
+  };
+  const ITEM_IMGS = {};
+  Object.keys(ITEM_SRCS).forEach((k) => {
+    const img = new Image();
+    img.src = ITEM_SRCS[k];
+    ITEM_IMGS[k] = img;
+  });
+
+  function setSlotIcon(el, value, opts = {}) {
+    if (!el) return;
+    const isImg = Boolean(ITEM_SRCS[value]);
+    const key = isImg ? `img:${value}:${opts.dimmed ? 1 : 0}` : `txt:${value}`;
+    if (el.dataset.iconKey === key) return;
+    el.dataset.iconKey = key;
+    if (isImg) {
+      el.innerHTML = `<img src="${ITEM_SRCS[value]}" class="slot-item-img${opts.dimmed ? " dimmed" : ""}" alt="${value}" />`;
+    } else {
+      el.textContent = value;
+    }
+  }
 
   const centerBanner = document.getElementById("center-banner");
   const cbKicker = document.getElementById("center-banner-kicker");
@@ -2244,7 +2268,7 @@
               me.stamina = 100;
               me.dashCd = 0;
               me.primaryCd = 0;
-              addFloatText(me.x, me.y - 30, "SKATE WAX! COOLDOWNS RESET!", "#ffd90f");
+              addFloatText(me.x, me.y - 30, "SKATEBOARD BOOST! COOLDOWNS RESET!", "#ffd90f");
             }
             if (isHost) sendRoundSnapshotNow();
           }
@@ -2465,103 +2489,94 @@
     // Sync Mobile / iPad Touch Button Labels & Cooldowns
     if (touchState.enabled && tbtnPrimary) {
       if (me.inLobby) {
-        tbtnPrimaryIcon.textContent = "🦘";
+        setSlotIcon(tbtnPrimaryIcon, "🦘");
         tbtnPrimaryLbl.textContent = "JUMP";
         setCdMask(tbtnPrimaryCd, 0);
         tbtnSecondary.classList.add("hidden");
-        tbtnDashIcon.textContent = "💨";
+        setSlotIcon(tbtnDashIcon, "skateboard");
         tbtnDashLbl.textContent = "SPRINT";
         setCdMask(tbtnDashCd, 0);
         tbtnTaunt.classList.remove("hidden");
-        tbtnTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+        setSlotIcon(tbtnTauntIcon, mySkin.tauntSet === "lisa" ? "🎷" : "😜");
         tbtnTauntLbl.textContent = "TAUNT";
         setCdMask(tbtnTauntCd, me.tauntCd);
-        tbtnInteractIcon.textContent = isOnLobbyShopPad() ? "🛍️" : "🕺";
+        setSlotIcon(tbtnInteractIcon, isOnLobbyShopPad() ? "🛍️" : "🕺");
         tbtnInteractLbl.textContent = isOnLobbyShopPad() ? "SHOP" : "DANCE";
       } else if (me.role === "homer") {
-        tbtnPrimaryIcon.textContent = "✋";
+        setSlotIcon(tbtnPrimaryIcon, "✋");
         tbtnPrimaryLbl.textContent = "LUNGE";
         setCdMask(tbtnPrimaryCd, me.primaryCd);
         tbtnSecondary.classList.remove("hidden");
-        tbtnSecondaryIcon.textContent = "😡";
+        setSlotIcon(tbtnSecondaryIcon, "😡");
         tbtnSecondaryLbl.textContent = "RAGE";
         setCdMask(tbtnSecondaryCd, me.secondaryCd);
-        tbtnDashIcon.textContent = "💨";
+        setSlotIcon(tbtnDashIcon, "💨");
         tbtnDashLbl.textContent = "SPRINT";
         setCdMask(tbtnDashCd, 0);
         tbtnTaunt.classList.add("hidden");
-        tbtnInteractIcon.textContent = "🚪";
+        setSlotIcon(tbtnInteractIcon, "🚪");
         tbtnInteractLbl.textContent = "SMASH";
       } else {
-        tbtnPrimaryIcon.textContent = "🎯";
+        setSlotIcon(tbtnPrimaryIcon, "slingshot");
         tbtnPrimaryLbl.textContent = "SHOOT";
         setCdMask(tbtnPrimaryCd, me.primaryCd);
         tbtnSecondary.classList.remove("hidden");
-        tbtnSecondaryIcon.textContent = me.heldItem === "donut" ? "🍩" : "🎒";
-        tbtnSecondaryLbl.textContent = me.heldItem === "donut" ? "DONUT!" : "EMPTY";
+        setSlotIcon(tbtnSecondaryIcon, "donut", { dimmed: me.heldItem !== "donut" });
+        tbtnSecondaryLbl.textContent = me.heldItem === "donut" ? "DONUT!" : "NO DONUT";
         setCdMask(tbtnSecondaryCd, 0);
-        tbtnDashIcon.textContent = "🛹";
-        tbtnDashLbl.textContent = "DASH";
+        setSlotIcon(tbtnDashIcon, "skateboard");
+        tbtnDashLbl.textContent = "SKATE";
         setCdMask(tbtnDashCd, me.dashCd);
         tbtnTaunt.classList.remove("hidden");
-        tbtnTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+        setSlotIcon(tbtnTauntIcon, mySkin.tauntSet === "lisa" ? "🎷" : "😜");
         tbtnTauntLbl.textContent = "TAUNT";
         setCdMask(tbtnTauntCd, me.tauntCd);
-        tbtnInteractIcon.textContent = "⚡";
+        setSlotIcon(tbtnInteractIcon, "🔧");
         tbtnInteractLbl.textContent = "PRANK";
       }
     }
 
-    // Abilities bar
+    // Abilities bar (Inventory)
     const tauntLabel = mySkin.tauntSet === "lisa" ? "Lisa Taunt" : "Bart Taunt";
     if (me.inLobby) {
-      abPrimaryIcon.textContent = "🦘";
+      setSlotIcon(abPrimaryIcon, "🦘");
       abPrimaryName.textContent = "Jump";
       setCdMask(abPrimaryCd, 0);
-      abSecondaryIcon.textContent = "📺";
+      setSlotIcon(abSecondaryIcon, "📺");
       abSecondaryName.textContent = round.phase === "round" ? "Press V Watch" : "Map Vote";
       setCdMask(abSecondaryCd, 0);
-      abDashIcon.textContent = "💨";
-      abDashName.textContent = "Sprint";
+      setSlotIcon(abDashIcon, "skateboard");
+      abDashName.textContent = "Skateboard";
       setCdMask(abDashCd, 0);
       abTauntSlot.classList.remove("hidden");
-      abTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+      setSlotIcon(abTauntIcon, mySkin.tauntSet === "lisa" ? "🎷" : "😜");
       abTauntName.textContent = tauntLabel;
       setCdMask(abTauntCd, me.tauntCd);
-      abInteractIcon.textContent = isOnLobbyShopPad() ? "🛍️" : "🕺";
-      abInteractName.textContent = isOnLobbyShopPad() ? "F: Open Shop" : "G: Dance";
-      setCdMask(abInteractCd, 0);
     } else if (me.role === "homer") {
-      abPrimaryIcon.textContent = "✋";
+      setSlotIcon(abPrimaryIcon, "✋");
       abPrimaryName.textContent = "Lunge Grab";
       setCdMask(abPrimaryCd, me.primaryCd);
-      abSecondaryIcon.textContent = "😡";
+      setSlotIcon(abSecondaryIcon, "😡");
       abSecondaryName.textContent = "Rage Sense";
       setCdMask(abSecondaryCd, me.secondaryCd);
-      abDashIcon.textContent = "💨";
+      setSlotIcon(abDashIcon, "💨");
       abDashName.textContent = "Sprint";
       setCdMask(abDashCd, 0);
       abTauntSlot.classList.add("hidden");
-      abInteractIcon.textContent = "🚪";
-      abInteractName.textContent = "F: Smash Door";
-      setCdMask(abInteractCd, 0);
     } else {
-      abPrimaryIcon.textContent = "🎯";
+      setSlotIcon(abPrimaryIcon, "slingshot");
       abPrimaryName.textContent = "Slingshot";
       setCdMask(abPrimaryCd, me.primaryCd);
-      abSecondaryIcon.textContent = me.heldItem === "donut" ? "🍩" : "🎒";
+      setSlotIcon(abSecondaryIcon, "donut", { dimmed: me.heldItem !== "donut" });
       abSecondaryName.textContent = me.heldItem === "donut" ? "Toss Donut!" : "No Donut";
       setCdMask(abSecondaryCd, 0);
-      abDashIcon.textContent = "🛹";
-      abDashName.textContent = "Skate Dash";
+      setSlotIcon(abDashIcon, me.speedBoostTimer > 0.2 ? "squishee" : "skateboard");
+      abDashName.textContent = me.speedBoostTimer > 0.2 ? "Squishee!" : "Skateboard";
       setCdMask(abDashCd, me.dashCd);
       abTauntSlot.classList.remove("hidden");
-      abTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+      setSlotIcon(abTauntIcon, mySkin.tauntSet === "lisa" ? "🎷" : "😜");
       abTauntName.textContent = tauntLabel;
       setCdMask(abTauntCd, me.tauntCd);
-      abInteractIcon.textContent = "⚡";
-      abInteractName.textContent = "Hold F: Prank";
-      setCdMask(abInteractCd, 0);
     }
 
     // Player list
@@ -3104,60 +3119,68 @@
       ctx.restore();
     }
 
-    // Floor Pickups
-    for (const pk of round.pickups) {
-      if (pk.respawn > 0) continue;
-      const bob = Math.sin(worldTime * 4.5 + pk.idx) * 4;
+    // Helper for in-world items (slowly spins + subtly hovers up & down)
+    function drawWorldCollectible(imgKey, x, y, size, phase, glowColor) {
+      const hover = Math.sin(worldTime * 2.5 + phase) * 5.0;
+      const spinAngle = worldTime * 1.15 + phase;
+      const rawCos = Math.cos(spinAngle);
+      const scaleX = (rawCos >= 0 ? 1 : -1) * Math.max(0.08, Math.abs(rawCos));
+      const shadowScale = 1 - hover * 0.03;
+
       ctx.save();
-      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      // Subtle glowing halo on floor
+      ctx.fillStyle = glowColor;
+      ctx.globalAlpha = 0.22 + 0.08 * Math.sin(worldTime * 3 + phase);
       ctx.beginPath();
-      ctx.ellipse(pk.x, pk.y + 14, 15, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 16, 20 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = pk.type === "donut" ? "#ff8cc6" : pk.type === "squishee" ? "#48cae4" : "#ffd90f";
-      ctx.strokeStyle = "#1a1423";
-      ctx.lineWidth = 3;
+      // Soft ground shadow synced to hover height
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.beginPath();
-      ctx.arc(pk.x, pk.y + bob, 16, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 16, 15 * shadowScale, 6.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
 
-      ctx.font = "18px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(pk.type === "donut" ? "🍩" : pk.type === "squishee" ? "🥤" : "🛹", pk.x, pk.y + bob + 1);
+      // Spinning, gently hovering item sprite
+      ctx.translate(x, y - 4 + hover);
+      ctx.scale(scaleX, 1);
+      const img = ITEM_IMGS[imgKey];
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      } else {
+        ctx.fillStyle = glowColor;
+        ctx.strokeStyle = "#1a1423";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
-    // Dropped Pink Donut Baits
-    for (const b of round.baits) {
-      const pulse = 1 + Math.sin(worldTime * 8) * 0.14;
+    // Floor Pickups (slow spin + subtle hover!)
+    for (const pk of round.pickups) {
+      if (pk.respawn > 0) continue;
+      const imgKey = pk.type === "donut" ? "donut" : pk.type === "squishee" ? "squishee" : "skateboard";
+      const glow = pk.type === "donut" ? "#ff69b4" : pk.type === "squishee" ? "#48cae4" : "#ffd90f";
+      const sz = imgKey === "skateboard" ? 52 : 42;
+      drawWorldCollectible(imgKey, pk.x, pk.y, sz, pk.idx * 1.6, glow);
+    }
+
+    // Dropped Pink Donut Baits (slow spin + subtle hover!)
+    for (let bi = 0; bi < round.baits.length; bi++) {
+      const b = round.baits[bi];
+      const pulse = 1 + Math.sin(worldTime * 6 + bi) * 0.12;
       ctx.save();
       ctx.strokeStyle = "#ff69b4";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 20 * pulse, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y + 4, 22 * pulse, 0, Math.PI * 2);
       ctx.stroke();
-
-      // Drawn frosted pink donut
-      ctx.fillStyle = "#e0a96d";
-      ctx.strokeStyle = "#1a1423";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#ff69b4";
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 10, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#1a1423";
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
+      drawWorldCollectible("donut", b.x, b.y, 38, bi * 2.1, "#ff69b4");
     }
   }
 
@@ -3238,16 +3261,23 @@
       c.globalAlpha = 0.55;
     }
 
-    // Skateboard when dashing / Squishee boosted!
+    // Skateboard under Bart when dashing / Squishee boosted!
     if (opts.dashing) {
       c.save();
-      c.rotate(angle);
-      c.fillStyle = skin === "bartman" ? "#9b5de5" : "#48cae4";
-      c.strokeStyle = "#1a1423";
-      c.lineWidth = 3;
-      roundRect(c, -22, 10, 44, 12, 6);
-      c.fill();
-      c.stroke();
+      const sb = ITEM_IMGS.skateboard;
+      if (sb && sb.complete && sb.naturalWidth > 0) {
+        c.translate(0, 14);
+        c.rotate(Math.cos(angle) < 0 ? -0.15 : 0.15);
+        c.drawImage(sb, -24, -18, 48, 48);
+      } else {
+        c.rotate(angle);
+        c.fillStyle = skin === "bartman" ? "#9b5de5" : "#48cae4";
+        c.strokeStyle = "#1a1423";
+        c.lineWidth = 3;
+        roundRect(c, -22, 10, 44, 12, 6);
+        c.fill();
+        c.stroke();
+      }
       c.restore();
     }
 
@@ -3488,8 +3518,13 @@
 
     // Held Donut indicator
     if (opts.heldItem === "donut") {
-      c.font = "15px sans-serif";
-      c.fillText("🍩", 14, -4);
+      const dn = ITEM_IMGS.donut;
+      if (dn && dn.complete && dn.naturalWidth > 0) {
+        c.drawImage(dn, 11, -14, 22, 22);
+      } else {
+        c.font = "15px sans-serif";
+        c.fillText("🍩", 14, -4);
+      }
     }
 
     c.restore();
@@ -3619,8 +3654,13 @@
         ctx.fillText("⭐", Math.cos(a) * 18 - 7, -38 + Math.sin(a) * 6);
       }
     } else if (opts.eating) {
-      ctx.font = "18px sans-serif";
-      ctx.fillText("🍩", -9, -36);
+      const dn = ITEM_IMGS.donut;
+      if (dn && dn.complete && dn.naturalWidth > 0) {
+        ctx.drawImage(dn, -12, -52, 24, 24);
+      } else {
+        ctx.font = "18px sans-serif";
+        ctx.fillText("🍩", -9, -36);
+      }
     }
 
     ctx.restore();

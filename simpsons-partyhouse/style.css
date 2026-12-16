@@ -858,7 +858,34 @@ html, body {
 
 .ab-icon {
   font-size: 24px;
-  margin-top: 6px;
+  margin-top: 8px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slot-item-img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+.slot-item-img.dimmed {
+  opacity: 0.34;
+  filter: grayscale(0.55) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+}
+
+.tb-icon .slot-item-img {
+  width: 30px;
+  height: 30px;
+}
+
+.touch-btn-primary .tb-icon .slot-item-img {
+  width: 36px;
+  height: 36px;
 }
 
 .ab-name {
