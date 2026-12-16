@@ -169,6 +169,7 @@
       this.nickname = this.loadSavedName();
       this.shirtColor = this.loadSavedColor();
       this.skin = this.loadSavedSkin();
+      this.homerSkin = this.loadSavedHomerSkin();
 
       this.ws = null;
       this.brokerIdx = 0;
@@ -264,6 +265,22 @@
       this.skin = clean;
       try {
         localStorage.setItem("partyhouse_skin", clean);
+      } catch (_) {}
+    }
+
+    loadSavedHomerSkin() {
+      try {
+        const saved = localStorage.getItem("partyhouse_homer_skin");
+        if (saved && saved.trim()) return saved.trim().slice(0, 24);
+      } catch (_) {}
+      return "homer";
+    }
+
+    setHomerSkin(skinId) {
+      const clean = String(skinId || "homer").trim().slice(0, 24) || "homer";
+      this.homerSkin = clean;
+      try {
+        localStorage.setItem("partyhouse_homer_skin", clean);
       } catch (_) {}
     }
 
@@ -448,6 +465,7 @@
           existing.name = String(data.name || existing.name).slice(0, 16);
           existing.shirtColor = data.shirtColor || existing.shirtColor;
           existing.skin = data.skin || existing.skin || "bart";
+          existing.homerSkin = data.homerSkin || existing.homerSkin || "homer";
           existing.tx = Number(data.x) || 0;
           existing.ty = Number(data.y) || 0;
           existing.tangle = Number(data.angle) || 0;
@@ -469,6 +487,7 @@
             name: String(data.name || "Bart").slice(0, 16),
             shirtColor: data.shirtColor || BART_SHIRTS[1],
             skin: data.skin || "bart",
+            homerSkin: data.homerSkin || "homer",
             x: Number(data.x) || 700,
             y: Number(data.y) || 450,
             tx: Number(data.x) || 700,
@@ -626,6 +645,7 @@
         name: this.nickname,
         shirtColor: this.shirtColor,
         skin: this.skin,
+        homerSkin: this.homerSkin,
         ...state,
       });
     }

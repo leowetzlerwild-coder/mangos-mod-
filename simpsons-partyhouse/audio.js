@@ -18,6 +18,16 @@
         lisa: [
           { src: "assets/sounds/lisa-room.mp3", text: "IF ANYONE WANTS ME, I'LL BE IN MY ROOM." },
         ],
+        moe: [
+          { src: "assets/sounds/moe-bum.mp3", text: "CHECK THE REAR, I KNOW I GOT A LEAKY BUM!" },
+        ],
+      };
+      this.synthTauntSets = {
+        homer: { sfx: "rage", lines: ["WHY YOU LITTLE!!", "D'OH! GET BACK HERE!"] },
+        sideshow_bob: { sfx: "winHomer", lines: ["HELLO, BART...", "NO ONE ESCAPES SIDESHOW BOB!"] },
+        willie: { sfx: "lunge", lines: ["GREASE ME UP!!", "GET OUTTA ME SHED!"] },
+        skinner: { sfx: "countdown", lines: ["SIMPSON!! DETENTION!", "AURORA BOREALIS?!"] },
+        wiggum: { sfx: "rage", lines: ["BAKE 'EM AWAY, TOYS!", "FREEZE, KID!"] },
       };
       this.tauntAudioPools = {};
       Object.keys(this.tauntSets).forEach((key) => {
@@ -57,23 +67,33 @@
     }
 
     playSkinTaunt(soundSet = "bart", forcedIdx) {
-      const setKey = this.tauntSets[soundSet] ? soundSet : "bart";
-      const clips = this.tauntSets[setKey];
-      const pool = this.tauntAudioPools[setKey];
-      const idx =
-        typeof forcedIdx === "number" && forcedIdx >= 0 && forcedIdx < clips.length
-          ? forcedIdx
-          : Math.floor(Math.random() * clips.length);
-      const clip = clips[idx];
-      if (!this.muted && clip) {
-        try {
-          const base = pool && pool[idx];
-          const inst = base ? base.cloneNode() : new Audio(clip.src);
-          inst.volume = Math.min(1, Math.max(0.25, this.volume * 1.75));
-          inst.play().catch(() => {});
-        } catch (_) {}
+      if (this.tauntSets[soundSet]) {
+        const clips = this.tauntSets[soundSet];
+        const pool = this.tauntAudioPools[soundSet];
+        const idx =
+          typeof forcedIdx === "number" && forcedIdx >= 0 && forcedIdx < clips.length
+            ? forcedIdx
+            : Math.floor(Math.random() * clips.length);
+        const clip = clips[idx];
+        if (!this.muted && clip) {
+          try {
+            const base = pool && pool[idx];
+            const inst = base ? base.cloneNode() : new Audio(clip.src);
+            inst.volume = Math.min(1, Math.max(0.25, this.volume * 1.75));
+            inst.play().catch(() => {});
+          } catch (_) {}
+        }
+        return { setKey: soundSet, idx, text: clip ? clip.text : "AY CARAMBA!" };
       }
-      return { setKey, idx, text: clip ? clip.text : "AY CARAMBA!" };
+
+      const synth = this.synthTauntSets[soundSet] || this.synthTauntSets.homer;
+      const lines = synth.lines;
+      const idx =
+        typeof forcedIdx === "number" && forcedIdx >= 0 && forcedIdx < lines.length
+          ? forcedIdx
+          : Math.floor(Math.random() * lines.length);
+      this.play(synth.sfx);
+      return { setKey: soundSet, idx, text: lines[idx] };
     }
 
     playBartTaunt(forcedIdx) {

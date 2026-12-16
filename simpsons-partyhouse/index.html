@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Simpsons Partyhouse</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2356b4ff' stroke='%231a1423' stroke-width='4'/%3E%3Ccircle cx='32' cy='35' r='20' fill='%23ffd90f' stroke='%231a1423' stroke-width='4'/%3E%3Cpath d='M16 20 L21 10 L26 18 L32 8 L38 18 L43 10 L48 20' fill='%23ffd90f' stroke='%231a1423' stroke-width='3.5' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='33' r='6' fill='%23fff' stroke='%231a1423' stroke-width='3'/%3E%3Ccircle cx='39' cy='33' r='6' fill='%23fff' stroke='%231a1423' stroke-width='3'/%3E%3Ccircle cx='26' cy='33' r='2.2' fill='%231a1423'/%3E%3Ccircle cx='40' cy='33' r='2.2' fill='%231a1423'/%3E%3Cpath d='M23 45 Q32 51 41 44' fill='none' stroke='%231a1423' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <canvas id="game-canvas" tabindex="0"></canvas>
@@ -38,7 +38,7 @@
         <button id="btn-quick-play" class="btn btn-primary" type="button">🌐 QUICK PLAY ONLINE</button>
         <button id="btn-play-solo" class="btn btn-yellow" type="button">🤖 PLAY SOLO (VS BOT HOMER)</button>
         <button id="btn-browse-servers" class="btn btn-pink" type="button">🏠 ONLINE SERVERS</button>
-        <button id="btn-title-shop" class="btn btn-purple" type="button">🛍️ SKIN SHOP (LISA &amp; BARTMAN)</button>
+        <button id="btn-title-shop" class="btn btn-purple" type="button">🛍️ SKIN SHOP (BART &amp; HOMER SKINS)</button>
       </div>
 
       <div class="title-status-bar">
@@ -102,6 +102,10 @@
           <div id="shop-coins-pill" class="coins-pill">🍩 120</div>
           <button id="btn-close-shop" class="btn-icon" type="button" title="Close">✕</button>
         </div>
+      </div>
+      <div class="shop-tabs">
+        <button id="shop-tab-bart" class="shop-tab active" type="button">🛹 BART SKINS</button>
+        <button id="shop-tab-homer" class="shop-tab" type="button">🍩 HOMER SKINS (MOE &amp; MORE)</button>
       </div>
       <div id="shop-grid" class="shop-grid"></div>
       <div class="modal-footer-note">
@@ -245,9 +249,9 @@
     </form>
   </div>
 
-  <script src="maps.js?v=6"></script>
-  <script src="audio.js?v=6"></script>
-  <script src="multiplayer.js?v=6"></script>
-  <script src="game.js?v=6"></script>
+  <script src="maps.js?v=7"></script>
+  <script src="audio.js?v=7"></script>
+  <script src="multiplayer.js?v=7"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>

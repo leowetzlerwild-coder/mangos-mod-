@@ -664,6 +664,37 @@ html, body {
   width: min(760px, 96vw);
 }
 
+.shop-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.shop-tab {
+  flex: 1;
+  appearance: none;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  background: #ece8ff;
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  transition: transform 0.08s ease;
+}
+
+.shop-tab:hover {
+  transform: translateY(-1px);
+}
+
+.shop-tab.active {
+  background: var(--yellow);
+  border-color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+}
+
 .shop-header-right {
   display: flex;
   align-items: center;
