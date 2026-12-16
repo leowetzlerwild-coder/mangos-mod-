@@ -2,10 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Simpsons Partyhouse</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2356b4ff' stroke='%231a1423' stroke-width='4'/%3E%3Ccircle cx='32' cy='35' r='20' fill='%23ffd90f' stroke='%231a1423' stroke-width='4'/%3E%3Cpath d='M16 20 L21 10 L26 18 L32 8 L38 18 L43 10 L48 20' fill='%23ffd90f' stroke='%231a1423' stroke-width='3.5' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='33' r='6' fill='%23fff' stroke='%231a1423' stroke-width='3'/%3E%3Ccircle cx='39' cy='33' r='6' fill='%23fff' stroke='%231a1423' stroke-width='3'/%3E%3Ccircle cx='26' cy='33' r='2.2' fill='%231a1423'/%3E%3Ccircle cx='40' cy='33' r='2.2' fill='%231a1423'/%3E%3Cpath d='M23 45 Q32 51 41 44' fill='none' stroke='%231a1423' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <canvas id="game-canvas" tabindex="0"></canvas>
@@ -143,6 +146,7 @@
       <button id="btn-hud-servers" class="hud-mini" type="button">🌐 Servers</button>
       <button id="btn-hud-start-now" class="hud-mini accent hidden" type="button">⚡ Start Round</button>
       <button id="btn-hud-spectate" class="hud-mini spectate hidden" type="button">📺 Watch Round (V)</button>
+      <button id="btn-hud-touch" class="hud-mini" type="button" title="Toggle Touch Controls">📱 Touch</button>
       <button id="btn-hud-mute" class="hud-mini" type="button">🔊 SFX</button>
       <button id="btn-hud-menu" class="hud-mini danger" type="button">🏠 Title</button>
     </div>
@@ -203,6 +207,42 @@
     <div id="center-banner-sub" class="cb-sub">Complete 5 pranks or survive until time runs out!</div>
   </div>
 
+  <!-- Mobile / iPad On-Screen Touch Controls -->
+  <div id="touch-controls" class="touch-controls hidden">
+    <div id="touch-joy-zone" class="touch-joy-zone" aria-label="Movement Joystick">
+      <div class="touch-joy-base">
+        <div id="touch-joy-knob" class="touch-joy-knob"></div>
+      </div>
+    </div>
+
+    <div class="touch-action-cluster">
+      <button id="tbtn-taunt" class="touch-btn touch-btn-yellow" type="button">
+        <span id="tbtn-taunt-icon" class="tb-icon">😜</span>
+        <span id="tbtn-taunt-lbl" class="tb-lbl">TAUNT</span>
+        <span id="tbtn-taunt-cd" class="tb-cd"></span>
+      </button>
+      <button id="tbtn-secondary" class="touch-btn touch-btn-pink" type="button">
+        <span id="tbtn-secondary-icon" class="tb-icon">🍩</span>
+        <span id="tbtn-secondary-lbl" class="tb-lbl">DONUT</span>
+        <span id="tbtn-secondary-cd" class="tb-cd"></span>
+      </button>
+      <button id="tbtn-dash" class="touch-btn touch-btn-blue" type="button">
+        <span id="tbtn-dash-icon" class="tb-icon">🛹</span>
+        <span id="tbtn-dash-lbl" class="tb-lbl">DASH</span>
+        <span id="tbtn-dash-cd" class="tb-cd"></span>
+      </button>
+      <button id="tbtn-interact" class="touch-btn touch-btn-green" type="button">
+        <span id="tbtn-interact-icon" class="tb-icon">⚡</span>
+        <span id="tbtn-interact-lbl" class="tb-lbl">HOLD PRANK</span>
+      </button>
+      <button id="tbtn-primary" class="touch-btn touch-btn-primary" type="button">
+        <span id="tbtn-primary-icon" class="tb-icon">🎯</span>
+        <span id="tbtn-primary-lbl" class="tb-lbl">SHOOT</span>
+        <span id="tbtn-primary-cd" class="tb-cd"></span>
+      </button>
+    </div>
+  </div>
+
   <!-- Chat Box (Bottom Left) -->
   <div id="chat-container" class="chat-container hidden">
     <div id="chat-log" class="chat-log"></div>
@@ -211,9 +251,9 @@
     </form>
   </div>
 
-  <script src="maps.js?v=4"></script>
-  <script src="audio.js?v=4"></script>
-  <script src="multiplayer.js?v=4"></script>
-  <script src="game.js?v=4"></script>
+  <script src="maps.js?v=5"></script>
+  <script src="audio.js?v=5"></script>
+  <script src="multiplayer.js?v=5"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>

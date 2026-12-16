@@ -69,8 +69,32 @@
   const shopGrid = document.getElementById("shop-grid");
   const btnHudStartNow = document.getElementById("btn-hud-start-now");
   const btnHudSpectate = document.getElementById("btn-hud-spectate");
+  const btnHudTouch = document.getElementById("btn-hud-touch");
   const btnHudMute = document.getElementById("btn-hud-mute");
   const btnHudMenu = document.getElementById("btn-hud-menu");
+
+  const touchControls = document.getElementById("touch-controls");
+  const touchJoyZone = document.getElementById("touch-joy-zone");
+  const touchJoyKnob = document.getElementById("touch-joy-knob");
+  const tbtnPrimary = document.getElementById("tbtn-primary");
+  const tbtnPrimaryIcon = document.getElementById("tbtn-primary-icon");
+  const tbtnPrimaryLbl = document.getElementById("tbtn-primary-lbl");
+  const tbtnPrimaryCd = document.getElementById("tbtn-primary-cd");
+  const tbtnSecondary = document.getElementById("tbtn-secondary");
+  const tbtnSecondaryIcon = document.getElementById("tbtn-secondary-icon");
+  const tbtnSecondaryLbl = document.getElementById("tbtn-secondary-lbl");
+  const tbtnSecondaryCd = document.getElementById("tbtn-secondary-cd");
+  const tbtnDash = document.getElementById("tbtn-dash");
+  const tbtnDashIcon = document.getElementById("tbtn-dash-icon");
+  const tbtnDashLbl = document.getElementById("tbtn-dash-lbl");
+  const tbtnDashCd = document.getElementById("tbtn-dash-cd");
+  const tbtnTaunt = document.getElementById("tbtn-taunt");
+  const tbtnTauntIcon = document.getElementById("tbtn-taunt-icon");
+  const tbtnTauntLbl = document.getElementById("tbtn-taunt-lbl");
+  const tbtnTauntCd = document.getElementById("tbtn-taunt-cd");
+  const tbtnInteract = document.getElementById("tbtn-interact");
+  const tbtnInteractIcon = document.getElementById("tbtn-interact-icon");
+  const tbtnInteractLbl = document.getElementById("tbtn-interact-lbl");
 
   const spectateLabel = document.getElementById("spectate-label");
   const btnSpecPrev = document.getElementById("btn-spec-prev");
@@ -200,8 +224,36 @@
   let lastCountdownBeep = -1;
 
   const keys = Object.create(null);
-  const mouse = { x: 0, y: 0, worldX: 0, worldY: 0 };
+  const mouse = { x: 0, y: 0, worldX: 0, worldY: 0, moved: false };
   const cam = { x: 700, y: 460 };
+
+  // Mobile / iPad Touch Controls State
+  const isTouchDevice =
+    (typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0)) ||
+    window.innerWidth <= 900;
+  const touchState = {
+    enabled: isTouchDevice,
+    joyPointerId: null,
+    joyOriginX: 0,
+    joyOriginY: 0,
+    joyX: 0,
+    joyY: 0,
+    joyMag: 0,
+    holdInteract: false,
+    holdSprint: false,
+  };
+
+  function applyTouchModeUI() {
+    document.body.classList.toggle("touch-mode", touchState.enabled);
+    if (touchControls) {
+      touchControls.classList.toggle("hidden", !(inGame && touchState.enabled && !me.spectating));
+    }
+    if (btnHudTouch) {
+      btnHudTouch.textContent = touchState.enabled ? "📱 Touch ON" : "📱 Touch";
+      btnHudTouch.classList.toggle("accent", touchState.enabled);
+    }
+  }
+  applyTouchModeUI();
 
   // Local player state
   const me = {
@@ -603,6 +655,110 @@
   });
   btnHudMute.textContent = SFX.muted ? "🔇 Muted" : "🔊 SFX";
 
+  if (btnHudTouch) {
+    btnHudTouch.addEventListener("click", () => {
+      touchState.enabled = !touchState.enabled;
+      applyTouchModeUI();
+    });
+  }
+
+  // Unlock iOS / iPad Safari audio on very first touch anywhere
+  window.addEventListener("touchstart", () => SFX.unlock(), { passive: true, once: false });
+
+  // Multi-touch Virtual Joystick (Bottom-Left)
+  if (touchJoyZone && touchJoyKnob) {
+    const MAX_R = 46;
+    const resetJoy = () => {
+      touchState.joyPointerId = null;
+      touchState.joyX = 0;
+      touchState.joyY = 0;
+      touchState.joyMag = 0;
+      touchJoyKnob.style.transform = "translate(0px, 0px)";
+    };
+    const updateJoy = (clientX, clientY) => {
+      const dx = clientX - touchState.joyOriginX;
+      const dy = clientY - touchState.joyOriginY;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(MAX_R, dist);
+      const nx = dist > 2 ? dx / dist : 0;
+      const ny = dist > 2 ? dy / dist : 0;
+      touchState.joyMag = clamped / MAX_R;
+      touchState.joyX = nx * touchState.joyMag;
+      touchState.joyY = ny * touchState.joyMag;
+      touchJoyKnob.style.transform = `translate(${(nx * clamped).toFixed(1)}px, ${(ny * clamped).toFixed(1)}px)`;
+    };
+    touchJoyZone.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      SFX.unlock();
+      if (touchState.joyPointerId !== null) return;
+      touchState.joyPointerId = e.pointerId;
+      const rect = touchJoyZone.getBoundingClientRect();
+      touchState.joyOriginX = rect.left + rect.width / 2;
+      touchState.joyOriginY = rect.top + rect.height / 2;
+      try { touchJoyZone.setPointerCapture(e.pointerId); } catch (_) {}
+      updateJoy(e.clientX, e.clientY);
+    });
+    touchJoyZone.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== touchState.joyPointerId) return;
+      e.preventDefault();
+      updateJoy(e.clientX, e.clientY);
+    });
+    touchJoyZone.addEventListener("pointerup", (e) => {
+      if (e.pointerId === touchState.joyPointerId) resetJoy();
+    });
+    touchJoyZone.addEventListener("pointercancel", (e) => {
+      if (e.pointerId === touchState.joyPointerId) resetJoy();
+    });
+  }
+
+  // Multi-touch Action Buttons (Bottom-Right)
+  function bindTouchButton(btn, onDown, onUp) {
+    if (!btn) return;
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      SFX.unlock();
+      btn.classList.add("pressed");
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      if (onDown) onDown();
+    });
+    const end = (e) => {
+      e.preventDefault();
+      btn.classList.remove("pressed");
+      if (onUp) onUp();
+    };
+    btn.addEventListener("pointerup", end);
+    btn.addEventListener("pointercancel", end);
+  }
+
+  bindTouchButton(tbtnPrimary, () => triggerPrimaryAction(true));
+  bindTouchButton(tbtnSecondary, () => triggerSecondaryAction());
+  bindTouchButton(tbtnTaunt, () => triggerBartTaunt());
+  bindTouchButton(
+    tbtnDash,
+    () => {
+      touchState.holdSprint = true;
+      if (!me.inLobby && me.role === "bart") triggerDashAction();
+    },
+    () => {
+      touchState.holdSprint = false;
+    }
+  );
+  bindTouchButton(
+    tbtnInteract,
+    () => {
+      touchState.holdInteract = true;
+      if (me.inLobby && !isOnLobbyShopPad()) {
+        triggerDanceEmote();
+      } else {
+        triggerInteractTap();
+      }
+    },
+    () => {
+      touchState.holdInteract = false;
+    }
+  );
+
   btnHudMenu.addEventListener("click", () => {
     mp.leaveServer();
     inGame = false;
@@ -614,6 +770,7 @@
     chatContainer.classList.add("hidden");
     spectateBar.classList.add("hidden");
     centerBanner.classList.add("hidden");
+    if (touchControls) touchControls.classList.add("hidden");
   });
 
   chatForm.addEventListener("submit", (e) => {
@@ -640,6 +797,7 @@
     hudAbilities.classList.remove("hidden");
     chatContainer.classList.remove("hidden");
     hudServerPill.textContent = serverLabel;
+    applyTouchModeUI();
     canvas.focus();
   }
 
@@ -1270,6 +1428,7 @@
     const rect = canvas.getBoundingClientRect();
     mouse.x = e.clientX - rect.left;
     mouse.y = e.clientY - rect.top;
+    mouse.moved = true;
   });
 
   canvas.addEventListener("mousedown", (e) => {
@@ -1291,8 +1450,50 @@
     if (inGame) e.preventDefault();
   });
 
+  // Smart aim helper: uses mouse cursor on desktop, or smart target/facing aim on touch!
+  function getPrimaryAimAngle(fromTouch = false) {
+    if (!fromTouch && !touchState.enabled && mouse.moved) {
+      return Math.atan2(mouse.worldY - me.y, mouse.worldX - me.x);
+    }
+    if (me.role === "bart") {
+      // Auto-aim Slingshot toward Homer if nearby on mobile/iPad!
+      let hx = null;
+      let hy = null;
+      if (round.isBotHomer) {
+        hx = round.bot.x;
+        hy = round.bot.y;
+      } else {
+        const hp = mp.remotePlayers.get(round.homerId);
+        if (hp && !hp.inLobby) {
+          hx = hp.x;
+          hy = hp.y;
+        }
+      }
+      if (hx !== null && Math.hypot(hx - me.x, hy - me.y) < 580) {
+        return Math.atan2(hy - me.y, hx - me.x);
+      }
+      return me.angle;
+    }
+    if (me.role === "homer") {
+      // Auto-aim Homer Lunge toward nearest living Bart within 220px on touch
+      let bestDist = 220;
+      let bestAngle = me.angle;
+      for (const [pid, rp] of mp.remotePlayers.entries()) {
+        const entry = round.roster[pid];
+        if (!entry || !entry.alive || entry.role !== "bart" || rp.inLobby) continue;
+        const d = Math.hypot(rp.x - me.x, rp.y - me.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestAngle = Math.atan2(rp.y - me.y, rp.x - me.x);
+        }
+      }
+      return bestAngle;
+    }
+    return me.angle;
+  }
+
   // ================= ABILITIES & ACTIONS =================
-  function triggerPrimaryAction() {
+  function triggerPrimaryAction(fromTouch = false) {
     if (me.spectating) return;
     if (me.inLobby) {
       // Fun party jump + confetti in the lobby!
@@ -1308,7 +1509,7 @@
     if (me.role === "bart") {
       if (me.primaryCd > 0) return;
       me.primaryCd = 5.2;
-      const aimAngle = Math.atan2(mouse.worldY - me.y, mouse.worldX - me.x);
+      const aimAngle = getPrimaryAimAngle(fromTouch);
       me.angle = aimAngle;
       const speed = 640;
       const vx = Math.cos(aimAngle) * speed;
@@ -1327,7 +1528,7 @@
       if (round.headStart > 0 || me.primaryCd > 0) return;
       me.primaryCd = 2.0;
       me.lungeTimer = 0.28;
-      const aimAngle = Math.atan2(mouse.worldY - me.y, mouse.worldX - me.x);
+      const aimAngle = getPrimaryAimAngle(fromTouch);
       me.angle = aimAngle;
       SFX.play("lunge");
       screenShake = 5;
@@ -1896,18 +2097,27 @@
       if (keys["s"] || keys["arrowdown"]) my += 1;
       if (keys["a"] || keys["arrowleft"]) mx -= 1;
       if (keys["d"] || keys["arrowright"]) mx += 1;
+      if (mx === 0 && my === 0 && touchState.joyMag > 0.14) {
+        mx = touchState.joyX;
+        my = touchState.joyY;
+      }
 
-      const moving = mx !== 0 || my !== 0;
+      const moving = Math.hypot(mx, my) > 0.05;
       me.moving = moving;
 
       if (moving) {
         const len = Math.hypot(mx, my);
-        mx /= len;
-        my /= len;
+        if (len > 1) {
+          mx /= len;
+          my /= len;
+        }
         me.emote = "";
       }
 
-      const wantsSprint = Boolean(keys["shift"]) && moving && me.stamina > 3;
+      const wantsSprint =
+        (Boolean(keys["shift"]) || touchState.holdSprint || touchState.joyMag > 0.86) &&
+        moving &&
+        me.stamina > 3;
       me.sprinting = wantsSprint;
       if (wantsSprint && !me.inLobby) {
         me.stamina = Math.max(0, me.stamina - 34 * dt);
@@ -1967,10 +2177,10 @@
     if (!me.inLobby && round.phase === "round") {
       const map = getMapById(round.mapId);
 
-      // Bart Prank interaction (hold F near an undone prank)
+      // Bart Prank interaction (hold F or Touch Prank button near an undone prank)
       if (me.role === "bart" && me.alive) {
         let activePrank = null;
-        if (keys["f"]) {
+        if (keys["f"] || touchState.holdInteract) {
           for (const pr of map.pranks || []) {
             const st = round.pranks[pr.id];
             if (st && !st.done && Math.hypot(me.x - pr.x, me.y - pr.y) < 68) {
@@ -2248,6 +2458,59 @@
     btnHudSpectate.classList.toggle("hidden", !(me.inLobby && round.phase === "round"));
     btnHudSpectate.textContent = me.spectating ? "🏠 Back to Lobby (V)" : "📺 Watch Round (V)";
     spectateBar.classList.toggle("hidden", !me.spectating);
+    if (touchControls) {
+      touchControls.classList.toggle("hidden", !(inGame && touchState.enabled && !me.spectating));
+    }
+
+    // Sync Mobile / iPad Touch Button Labels & Cooldowns
+    if (touchState.enabled && tbtnPrimary) {
+      if (me.inLobby) {
+        tbtnPrimaryIcon.textContent = "🦘";
+        tbtnPrimaryLbl.textContent = "JUMP";
+        setCdMask(tbtnPrimaryCd, 0);
+        tbtnSecondary.classList.add("hidden");
+        tbtnDashIcon.textContent = "💨";
+        tbtnDashLbl.textContent = "SPRINT";
+        setCdMask(tbtnDashCd, 0);
+        tbtnTaunt.classList.remove("hidden");
+        tbtnTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+        tbtnTauntLbl.textContent = "TAUNT";
+        setCdMask(tbtnTauntCd, me.tauntCd);
+        tbtnInteractIcon.textContent = isOnLobbyShopPad() ? "🛍️" : "🕺";
+        tbtnInteractLbl.textContent = isOnLobbyShopPad() ? "SHOP" : "DANCE";
+      } else if (me.role === "homer") {
+        tbtnPrimaryIcon.textContent = "✋";
+        tbtnPrimaryLbl.textContent = "LUNGE";
+        setCdMask(tbtnPrimaryCd, me.primaryCd);
+        tbtnSecondary.classList.remove("hidden");
+        tbtnSecondaryIcon.textContent = "😡";
+        tbtnSecondaryLbl.textContent = "RAGE";
+        setCdMask(tbtnSecondaryCd, me.secondaryCd);
+        tbtnDashIcon.textContent = "💨";
+        tbtnDashLbl.textContent = "SPRINT";
+        setCdMask(tbtnDashCd, 0);
+        tbtnTaunt.classList.add("hidden");
+        tbtnInteractIcon.textContent = "🚪";
+        tbtnInteractLbl.textContent = "SMASH";
+      } else {
+        tbtnPrimaryIcon.textContent = "🎯";
+        tbtnPrimaryLbl.textContent = "SHOOT";
+        setCdMask(tbtnPrimaryCd, me.primaryCd);
+        tbtnSecondary.classList.remove("hidden");
+        tbtnSecondaryIcon.textContent = me.heldItem === "donut" ? "🍩" : "🎒";
+        tbtnSecondaryLbl.textContent = me.heldItem === "donut" ? "DONUT!" : "EMPTY";
+        setCdMask(tbtnSecondaryCd, 0);
+        tbtnDashIcon.textContent = "🛹";
+        tbtnDashLbl.textContent = "DASH";
+        setCdMask(tbtnDashCd, me.dashCd);
+        tbtnTaunt.classList.remove("hidden");
+        tbtnTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+        tbtnTauntLbl.textContent = "TAUNT";
+        setCdMask(tbtnTauntCd, me.tauntCd);
+        tbtnInteractIcon.textContent = "⚡";
+        tbtnInteractLbl.textContent = "PRANK";
+      }
+    }
 
     // Abilities bar
     const tauntLabel = mySkin.tauntSet === "lisa" ? "Lisa Taunt" : "Bart Taunt";
@@ -3424,10 +3687,11 @@
   }
 
   function drawMinimap(map, viewingRound) {
-    const mw = 175;
+    const isCompact = touchState.enabled || canvas.width <= 900;
+    const mw = isCompact ? 116 : 175;
     const mh = Math.round((map.height / map.width) * mw);
-    const x0 = canvas.width - mw - 14;
-    const y0 = canvas.height - mh - 14;
+    const x0 = canvas.width - mw - 12;
+    const y0 = isCompact ? (canvas.width <= 600 ? 64 : 12) : canvas.height - mh - 14;
     const sx = mw / map.width;
     const sy = mh / map.height;
 
