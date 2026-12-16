@@ -6,7 +6,7 @@
   const BART_SHIRTS = window.BART_SHIRTS || ["#ff5a36"];
 
   const ROUND_DURATION = 105; // seconds
-  const LOBBY_DURATION = 14;  // seconds between rounds
+  const LOBBY_DURATION = 60;  // 1 minute intermission between rounds
   const ROUND_END_DURATION = 4.6;
   const PLAYER_RADIUS = 18;
   const HOMER_RADIUS = 23;
@@ -697,7 +697,7 @@
 
   function resetToLobbyAsHost(firstTime = false) {
     round.phase = "lobby";
-    round.timer = firstTime ? 10 : LOBBY_DURATION;
+    round.timer = LOBBY_DURATION;
     round.voteChoices = pickThreeVoteMaps();
     round.roster = {};
     round.baits = [];
