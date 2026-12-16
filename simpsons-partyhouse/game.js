@@ -59,7 +59,13 @@
   const hudPlayerCount = document.getElementById("hud-player-count");
   const hudPlayerList = document.getElementById("hud-player-list");
 
+  const btnHudShop = document.getElementById("btn-hud-shop");
+  const hudCoinsText = document.getElementById("hud-coins-text");
   const btnHudServers = document.getElementById("btn-hud-servers");
+  const shopModal = document.getElementById("shop-modal");
+  const btnCloseShop = document.getElementById("btn-close-shop");
+  const shopCoinsPill = document.getElementById("shop-coins-pill");
+  const shopGrid = document.getElementById("shop-grid");
   const btnHudStartNow = document.getElementById("btn-hud-start-now");
   const btnHudSpectate = document.getElementById("btn-hud-spectate");
   const btnHudMute = document.getElementById("btn-hud-mute");
@@ -95,6 +101,94 @@
   const chatLog = document.getElementById("chat-log");
   const chatForm = document.getElementById("chat-form");
   const chatInput = document.getElementById("chat-input");
+
+  // ================= SKINS & LOBBY SHOP CATALOG =================
+  const SKINS = [
+    {
+      id: "bart",
+      name: "Classic Bart",
+      hudName: "BART SIMPSON",
+      icon: "🛹",
+      price: 0,
+      tauntSet: "bart",
+      tauntLabel: "🔊 Classic Bart Taunts",
+      desc: "Original Springfield troublemaker with your chosen shirt color.",
+    },
+    {
+      id: "lisa",
+      name: "Lisa Simpson",
+      hudName: "LISA SIMPSON",
+      icon: "🎷",
+      price: 50,
+      tauntSet: "lisa",
+      tauntLabel: "🔊 Custom Lisa Voice Taunt",
+      desc: "Iconic spiky bob, pearl necklace & red dress — with her own room-exit taunt!",
+    },
+    {
+      id: "bartman",
+      name: "Bartman",
+      hudName: "BARTMAN",
+      icon: "🦇",
+      price: 60,
+      tauntSet: "bart",
+      tauntLabel: "🔊 Classic Bart Taunts",
+      desc: "Straight from Simpsons: Hit & Run! Purple bat-cowl, golden B-emblem & flowing cape.",
+    },
+    {
+      id: "el_barto",
+      name: "El Barto",
+      hudName: "EL BARTO",
+      icon: "🎭",
+      price: 80,
+      tauntSet: "bart",
+      tauntLabel: "🔊 Classic Bart Taunts",
+      desc: "Springfield's mysterious graffiti outlaw in a bandit mask, hat & dark cape.",
+    },
+    {
+      id: "krusty_kid",
+      name: "Kamp Krusty Bart",
+      hudName: "KAMP KRUSTY BART",
+      icon: "🧢",
+      price: 100,
+      tauntSet: "bart",
+      tauntLabel: "🔊 Classic Bart Taunts",
+      desc: "Survivor of Kamp Krusty with a red cap and lime camp tee.",
+    },
+  ];
+
+  function getSkinById(id) {
+    return SKINS.find((s) => s.id === id) || SKINS[0];
+  }
+
+  let partyCoins = 120;
+  let ownedSkins = new Set(["bart"]);
+  try {
+    const savedCoins = localStorage.getItem("partyhouse_coins");
+    if (savedCoins !== null && !Number.isNaN(Number(savedCoins))) {
+      partyCoins = Math.max(0, Math.floor(Number(savedCoins)));
+    }
+    const savedOwned = JSON.parse(localStorage.getItem("partyhouse_owned_skins") || '["bart"]');
+    if (Array.isArray(savedOwned)) {
+      ownedSkins = new Set(["bart", ...savedOwned]);
+    }
+  } catch (_) {}
+
+  function saveShopProgress() {
+    try {
+      localStorage.setItem("partyhouse_coins", String(partyCoins));
+      localStorage.setItem("partyhouse_owned_skins", JSON.stringify(Array.from(ownedSkins)));
+    } catch (_) {}
+  }
+
+  function awardCoins(amount, label) {
+    if (!amount || amount <= 0) return;
+    partyCoins += amount;
+    saveShopProgress();
+    if (label) {
+      addFloatText(me.x, me.y - 46, `+${amount} 🍩 ${label}`, "#ffd90f");
+    }
+    if (!shopModal.classList.contains("hidden")) renderShopGrid();
+  }
 
   // ================= STATE =================
   let inGame = false;
@@ -378,6 +472,117 @@
     serverModal.classList.remove("hidden");
   });
 
+  function openShopModal() {
+    if (!me.inLobby) {
+      addChat("SHOP", "You can only open the Skin Shop while in the Partyhouse Lobby!", "#ff8cc6");
+      return;
+    }
+    SFX.unlock();
+    renderShopGrid();
+    shopModal.classList.remove("hidden");
+  }
+
+  function closeShopModal() {
+    shopModal.classList.add("hidden");
+    canvas.focus();
+  }
+
+  function renderShopGrid() {
+    shopCoinsPill.textContent = `🍩 ${partyCoins}`;
+    shopGrid.innerHTML = "";
+    SKINS.forEach((skin) => {
+      const owned = ownedSkins.has(skin.id);
+      const equipped = mp.skin === skin.id;
+      const card = document.createElement("div");
+      card.className = "skin-card" + (equipped ? " equipped" : "");
+
+      const preview = document.createElement("canvas");
+      preview.width = 96;
+      preview.height = 96;
+      preview.className = "skin-preview-canvas";
+      const pctx = preview.getContext("2d");
+      drawSurvivorSprite(pctx, 48, 60, 0.25, mp.shirtColor, skin.id, {
+        moving: false,
+        dashing: false,
+        dance: false,
+        scale: 1.45,
+      });
+
+      const titleEl = document.createElement("div");
+      titleEl.className = "skin-name";
+      titleEl.textContent = `${skin.icon} ${skin.name}`;
+
+      const descEl = document.createElement("div");
+      descEl.className = "skin-desc";
+      descEl.textContent = skin.desc;
+
+      const tauntPill = document.createElement("div");
+      tauntPill.className = "skin-taunt-pill";
+      tauntPill.textContent = skin.tauntLabel;
+
+      const actions = document.createElement("div");
+      actions.className = "skin-card-actions";
+
+      const testBtn = document.createElement("button");
+      testBtn.type = "button";
+      testBtn.className = "btn btn-sm btn-taunt-preview";
+      testBtn.textContent = "🔊";
+      testBtn.title = "Preview Taunt Sound";
+      testBtn.addEventListener("click", () => {
+        SFX.unlock();
+        SFX.playSkinTaunt(skin.tauntSet);
+      });
+
+      const mainBtn = document.createElement("button");
+      mainBtn.type = "button";
+      mainBtn.className = "btn btn-sm " + (equipped ? "btn-ghost" : owned ? "btn-primary" : "btn-yellow");
+      if (equipped) {
+        mainBtn.textContent = "✓ Equipped";
+        mainBtn.disabled = true;
+      } else if (owned) {
+        mainBtn.textContent = "Equip";
+      } else {
+        mainBtn.textContent = `Buy 🍩 ${skin.price}`;
+        if (partyCoins < skin.price) {
+          mainBtn.style.opacity = "0.65";
+        }
+      }
+
+      mainBtn.addEventListener("click", () => {
+        SFX.unlock();
+        if (!owned) {
+          if (partyCoins < skin.price) {
+            SFX.play("door");
+            addChat("SHOP", `Need 🍩 ${skin.price - partyCoins} more donuts to unlock ${skin.name}!`, "#ff8cc6");
+            return;
+          }
+          partyCoins -= skin.price;
+          ownedSkins.add(skin.id);
+          saveShopProgress();
+          SFX.play("prank");
+          addChat("SHOP", `Unlocked ${skin.name}!`, "#4be3a8");
+        } else {
+          SFX.play("vote");
+        }
+        mp.setSkin(skin.id);
+        renderShopGrid();
+        addFloatText(me.x, me.y - 36, `EQUIPPED ${skin.name.toUpperCase()}!`, "#ffd90f");
+      });
+
+      actions.appendChild(testBtn);
+      actions.appendChild(mainBtn);
+      card.appendChild(preview);
+      card.appendChild(titleEl);
+      card.appendChild(descEl);
+      card.appendChild(tauntPill);
+      card.appendChild(actions);
+      shopGrid.appendChild(card);
+    });
+  }
+
+  btnHudShop.addEventListener("click", () => openShopModal());
+  btnCloseShop.addEventListener("click", () => closeShopModal());
+
   btnHudStartNow.addEventListener("click", () => {
     if (mp.currentServer && mp.currentServer.isHost && round.phase === "lobby") {
       round.timer = Math.min(round.timer, 1.5);
@@ -621,6 +826,7 @@
     }
     me.inLobby = false;
     me.spectating = false;
+    shopModal.classList.add("hidden");
     me.role = myEntry.role;
     me.alive = true;
     me.hp = 100;
@@ -682,9 +888,19 @@
     if (winner === "barts") {
       SFX.play("winBarts");
       showCenterBanner("ROUND OVER", "BARTS WIN! 🛹", reason, 4.4);
+      if (round.roster[mp.clientId]?.role === "bart") {
+        awardCoins(round.roster[mp.clientId]?.alive ? 40 : 15, "Round Reward");
+      } else if (round.roster[mp.clientId]?.role === "homer") {
+        awardCoins(15, "Round Played");
+      }
     } else {
       SFX.play("winHomer");
       showCenterBanner("ROUND OVER", "HOMER WINS! 🍩", reason, 4.4);
+      if (round.roster[mp.clientId]?.role === "homer") {
+        awardCoins(40, "Homer Victory!");
+      } else if (round.roster[mp.clientId]) {
+        awardCoins(15, "Round Played");
+      }
     }
     addChat("ROUND", `${winner === "barts" ? "BARTS WIN" : "HOMER WINS"} — ${reason}`, "#ffd90f");
   }
@@ -916,10 +1132,10 @@
       const sameView = Boolean(evt.inLobby) === (me.inLobby && !me.spectating);
       if (rp) {
         rp.chatText = evt.text || "AY CARAMBA!";
-        rp.chatTimer = 2.2;
+        rp.chatTimer = 2.8;
       }
       if (sameView) {
-        SFX.playBartTaunt(evt.clipIdx);
+        SFX.playSkinTaunt(evt.soundSet || "bart", evt.clipIdx);
         spawnParticles(evt.x || 0, evt.y || 0, "#ffd90f", 10);
         addFloatText(evt.x || 0, (evt.y || 0) - 34, evt.text || "AY CARAMBA!", "#ffd90f");
       }
@@ -1013,6 +1229,12 @@
     }
     if (!inGame) return;
 
+    if (e.key === "Escape" && !shopModal.classList.contains("hidden")) {
+      closeShopModal();
+      return;
+    }
+    if (!shopModal.classList.contains("hidden")) return;
+
     const k = e.key.toLowerCase();
     if (k === "enter" || k === "t") {
       e.preventDefault();
@@ -1049,7 +1271,7 @@
   });
 
   canvas.addEventListener("mousedown", (e) => {
-    if (!inGame) return;
+    if (!inGame || !shopModal.classList.contains("hidden")) return;
     SFX.unlock();
     if (document.activeElement === chatInput) chatInput.blur();
     if (e.button === 0) triggerPrimaryAction();
@@ -1145,21 +1367,23 @@
 
   function triggerBartTaunt() {
     if (me.spectating) return;
-    // Only Bart can use the Bart taunt (works in rounds as Bart & in the Lobby!)
+    // Survivors (Bart / Lisa / Bartman / etc.) can taunt in rounds & in the Lobby!
     if (!me.inLobby && me.role !== "bart") return;
     if (me.tauntCd > 0) return;
 
-    me.tauntCd = 1.5;
-    const res = SFX.playBartTaunt();
+    const skin = getSkinById(mp.skin);
+    me.tauntCd = skin.tauntSet === "lisa" ? 2.4 : 1.5;
+    const res = SFX.playSkinTaunt(skin.tauntSet);
     me.chatText = res.text;
-    me.chatTimer = 2.2;
+    me.chatTimer = 3.0;
     if (me.bounceZ <= 1) me.bounceVz = 220;
-    spawnParticles(me.x, me.y - 6, "#ffd90f", 10);
+    spawnParticles(me.x, me.y - 6, skin.id === "bartman" ? "#9b5de5" : "#ffd90f", 10);
     addFloatText(me.x, me.y - 34, res.text, "#ffd90f");
 
     mp.sendRoomEvent({
       type: "taunt",
       id: mp.clientId,
+      soundSet: res.setKey,
       clipIdx: res.idx,
       text: res.text,
       x: Math.round(me.x),
@@ -1168,8 +1392,21 @@
     });
   }
 
+  function isOnLobbyShopPad() {
+    if (!me.inLobby || me.spectating || !LOBBY_MAP.shopPad) return false;
+    const p = LOBBY_MAP.shopPad;
+    return me.x >= p.x && me.x <= p.x + p.w && me.y >= p.y && me.y <= p.y + p.h;
+  }
+
   function triggerInteractTap() {
-    if (me.spectating || me.inLobby || round.phase !== "round") return;
+    if (me.spectating) return;
+    if (me.inLobby) {
+      if (isOnLobbyShopPad()) {
+        openShopModal();
+      }
+      return;
+    }
+    if (round.phase !== "round") return;
     const map = getMapById(round.mapId);
     // Toggle closest door within 88px
     let bestDoor = null;
@@ -1745,6 +1982,7 @@
             round.pranks[activePrank.id].done = true;
             round.pranks[activePrank.id].by = mp.nickname;
             SFX.play("prank");
+            awardCoins(15, "Prank!");
             spawnParticles(activePrank.x, activePrank.y, "#ffd90f", 22);
             addFloatText(activePrank.x, activePrank.y - 28, `${activePrank.label}! -12s!`, "#4be3a8");
             me.chatText = BART_QUIPS[Math.floor(Math.random() * BART_QUIPS.length)];
@@ -1841,6 +2079,7 @@
             round.bot.speech = "D'OH!! MY HEAD!";
             round.bot.speechTimer = 2.0;
             SFX.play("stun");
+            awardCoins(10, "Bonk!");
             spawnParticles(p.x, p.y, "#ffd90f", 16);
             addFloatText(round.bot.x, round.bot.y - 32, "BONK! D'OH!", "#ffd90f");
             mp.sendRoomEvent({ type: "stun_homer", targetId: "__bot_homer__", x: p.x, y: p.y });
@@ -1849,6 +2088,7 @@
             if (hPlayer && !hPlayer.inLobby && Math.hypot(p.x - hPlayer.x, p.y - hPlayer.y) < HOMER_RADIUS + 8) {
               remove = true;
               SFX.play("stun");
+              awardCoins(10, "Bonk!");
               spawnParticles(p.x, p.y, "#ffd90f", 16);
               addFloatText(hPlayer.x, hPlayer.y - 32, "BONK! D'OH!", "#ffd90f");
               mp.sendRoomEvent({ type: "stun_homer", targetId: round.homerId, x: p.x, y: p.y });
@@ -1972,12 +2212,13 @@
     hudHomerText.textContent = `Homer: ${homerName}`;
 
     // Role banner
+    const mySkin = getSkinById(mp.skin);
     hudRoleBanner.classList.remove("role-bart", "role-homer", "role-lobby");
     if (me.inLobby) {
       hudRoleBanner.classList.add("role-lobby");
-      hudRoleIcon.textContent = "🎉";
-      hudRoleName.textContent = round.phase === "round" ? "LOBBY (WAITING)" : "PARTYHOUSE LOBBY";
-      hudHpHearts.textContent = round.phase === "round" ? "📺 Press V" : "🕺 Vote!";
+      hudRoleIcon.textContent = mySkin.icon;
+      hudRoleName.textContent = round.phase === "round" ? "LOBBY (WAITING)" : `LOBBY • ${mySkin.name.toUpperCase()}`;
+      hudHpHearts.textContent = round.phase === "round" ? "📺 Press V" : "🛍️ Shop!";
     } else if (me.role === "homer") {
       hudRoleBanner.classList.add("role-homer");
       hudRoleIcon.textContent = "🍩";
@@ -1985,19 +2226,22 @@
       hudHpHearts.textContent = "👑 HUNTER";
     } else {
       hudRoleBanner.classList.add("role-bart");
-      hudRoleIcon.textContent = "🛹";
-      hudRoleName.textContent = "BART SIMPSON";
+      hudRoleIcon.textContent = mySkin.icon;
+      hudRoleName.textContent = mySkin.hudName;
       hudHpHearts.textContent = me.hp > 50 ? "❤️❤️" : me.hp > 0 ? "❤️🖤" : "🖤🖤";
     }
 
     staminaFill.style.width = `${Math.round(me.stamina)}%`;
 
+    btnHudShop.classList.toggle("hidden", !me.inLobby);
+    hudCoinsText.textContent = `🍩${partyCoins}`;
     btnHudStartNow.classList.toggle("hidden", !(isHost && round.phase === "lobby"));
     btnHudSpectate.classList.toggle("hidden", !(me.inLobby && round.phase === "round"));
     btnHudSpectate.textContent = me.spectating ? "🏠 Back to Lobby (V)" : "📺 Watch Round (V)";
     spectateBar.classList.toggle("hidden", !me.spectating);
 
     // Abilities bar
+    const tauntLabel = mySkin.tauntSet === "lisa" ? "Lisa Taunt" : "Bart Taunt";
     if (me.inLobby) {
       abPrimaryIcon.textContent = "🦘";
       abPrimaryName.textContent = "Jump";
@@ -2009,11 +2253,11 @@
       abDashName.textContent = "Sprint";
       setCdMask(abDashCd, 0);
       abTauntSlot.classList.remove("hidden");
-      abTauntIcon.textContent = "😜";
-      abTauntName.textContent = "Bart Taunt";
+      abTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+      abTauntName.textContent = tauntLabel;
       setCdMask(abTauntCd, me.tauntCd);
-      abInteractIcon.textContent = "🕺";
-      abInteractName.textContent = "G: Dance";
+      abInteractIcon.textContent = isOnLobbyShopPad() ? "🛍️" : "🕺";
+      abInteractName.textContent = isOnLobbyShopPad() ? "F: Open Shop" : "G: Dance";
       setCdMask(abInteractCd, 0);
     } else if (me.role === "homer") {
       abPrimaryIcon.textContent = "✋";
@@ -2040,8 +2284,8 @@
       abDashName.textContent = "Skate Dash";
       setCdMask(abDashCd, me.dashCd);
       abTauntSlot.classList.remove("hidden");
-      abTauntIcon.textContent = "😜";
-      abTauntName.textContent = "Bart Taunt";
+      abTauntIcon.textContent = mySkin.tauntSet === "lisa" ? "🎷" : "😜";
+      abTauntName.textContent = tauntLabel;
       setCdMask(abTauntCd, me.tauntCd);
       abInteractIcon.textContent = "⚡";
       abInteractName.textContent = "Hold F: Prank";
@@ -2131,6 +2375,7 @@
       drawList.push({
         y: me.y,
         fn: () => drawBart(me.x, me.y - me.bounceZ, me.angle, mp.shirtColor, mp.nickname, {
+          skin: mp.skin,
           moving: me.moving,
           dashing: false,
           invuln: false,
@@ -2145,6 +2390,7 @@
         drawList.push({
           y: rp.y,
           fn: () => drawBart(rp.x, rp.y, rp.angle, rp.shirtColor, rp.name, {
+            skin: rp.skin || "bart",
             moving: rp.moving,
             dance: rp.emote === "dance",
             chat: rp.chatTimer > 0 ? rp.chatText : "",
@@ -2168,6 +2414,7 @@
               });
             } else {
               drawBart(me.x, me.y - me.bounceZ, me.angle, mp.shirtColor, mp.nickname, {
+                skin: mp.skin,
                 moving: me.moving,
                 dashing: me.dashTimer > 0 || me.speedBoostTimer > 0,
                 invuln: me.invulnTimer > 0,
@@ -2213,6 +2460,7 @@
               });
             } else {
               drawBart(rp.x, rp.y, rp.angle, rp.shirtColor, rp.name, {
+                skin: rp.skin || "bart",
                 moving: rp.moving,
                 hp: entry.hp,
                 heldItem: rp.heldItem,
@@ -2414,6 +2662,38 @@
   }
 
   function drawLobbySpecials() {
+    // Interactive Lobby Skin Shop Carpet (top-right in front of Skin Shop counter)
+    if (LOBBY_MAP.shopPad) {
+      const sp = LOBBY_MAP.shopPad;
+      const standingOnShop = isOnLobbyShopPad();
+      const pulse = 0.5 + 0.5 * Math.sin(worldTime * 4.5);
+      ctx.save();
+      ctx.fillStyle = standingOnShop ? "rgba(255, 217, 15, 0.36)" : "rgba(255, 42, 133, 0.24)";
+      ctx.strokeStyle = standingOnShop ? "#ffd90f" : "#ff69b4";
+      ctx.lineWidth = standingOnShop ? 5 : 3.5 + pulse;
+      roundRect(ctx, sp.x, sp.y, sp.w, sp.h, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.font = "900 15px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#ffd90f";
+      ctx.strokeStyle = "#1a1423";
+      ctx.lineWidth = 3.5;
+      ctx.strokeText("🛍️ SKIN SHOP", sp.x + sp.w / 2, sp.y + 38);
+      ctx.fillText("🛍️ SKIN SHOP", sp.x + sp.w / 2, sp.y + 38);
+
+      ctx.font = "900 12px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = standingOnShop ? "#4be3a8" : "#ffffff";
+      const prompt = standingOnShop ? "PRESS [F] TO OPEN!" : "Walk here & press [F]";
+      ctx.fillText(prompt, sp.x + sp.w / 2, sp.y + 66);
+
+      ctx.font = "900 11px 'Trebuchet MS', sans-serif";
+      ctx.fillStyle = "#ffd6e8";
+      ctx.fillText("Lisa • Bartman • More", sp.x + sp.w / 2, sp.y + 88);
+      ctx.restore();
+    }
+
     // Bounce pad
     for (const bp of LOBBY_MAP.bouncePads) {
       const pulse = 1 + Math.sin(worldTime * 5) * 0.05;
@@ -2654,98 +2934,286 @@
     }
   }
 
-  function drawBart(x, y, angle, shirtColor, name, opts = {}) {
+  function drawSurvivorSprite(c, x, y, angle, shirtColor, skinId, opts = {}) {
+    const skin = skinId || "bart";
+    const scale = opts.scale || 1;
     const bob = opts.moving ? Math.sin(worldTime * 15) * 3 : opts.dance ? Math.sin(worldTime * 14) * 5 : 0;
     const tilt = opts.dance ? Math.sin(worldTime * 12) * 0.16 : 0;
 
-    ctx.save();
+    c.save();
     // Shadow
-    ctx.fillStyle = "rgba(0,0,0,0.28)";
-    ctx.beginPath();
-    ctx.ellipse(x, y + 18, 17 * (opts.shadowScale || 1), 8 * (opts.shadowScale || 1), 0, 0, Math.PI * 2);
-    ctx.fill();
+    c.fillStyle = "rgba(0,0,0,0.28)";
+    c.beginPath();
+    c.ellipse(x, y + 18 * scale, 17 * scale * (opts.shadowScale || 1), 8 * scale * (opts.shadowScale || 1), 0, 0, Math.PI * 2);
+    c.fill();
 
-    ctx.translate(x, y + bob);
-    ctx.rotate(tilt);
+    c.translate(x, y + bob * scale);
+    c.scale(scale, scale);
+    c.rotate(tilt);
 
     if (opts.invuln && Math.floor(worldTime * 16) % 2 === 0) {
-      ctx.globalAlpha = 0.55;
+      c.globalAlpha = 0.55;
     }
 
     // Skateboard when dashing / Squishee boosted!
     if (opts.dashing) {
-      ctx.save();
-      ctx.rotate(angle);
-      ctx.fillStyle = "#48cae4";
-      ctx.strokeStyle = "#1a1423";
-      ctx.lineWidth = 3;
-      roundRect(ctx, -22, 10, 44, 12, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      c.save();
+      c.rotate(angle);
+      c.fillStyle = skin === "bartman" ? "#9b5de5" : "#48cae4";
+      c.strokeStyle = "#1a1423";
+      c.lineWidth = 3;
+      roundRect(c, -22, 10, 44, 12, 6);
+      c.fill();
+      c.stroke();
+      c.restore();
     }
 
-    // Blue shorts & shoes
-    ctx.fillStyle = "#2b6cb0";
-    ctx.strokeStyle = "#1a1423";
-    ctx.lineWidth = 3;
-    roundRect(ctx, -11, 6, 22, 11, 4);
-    ctx.fill();
-    ctx.stroke();
+    c.strokeStyle = "#1a1423";
+    c.lineWidth = 3;
 
-    // T-Shirt
-    ctx.fillStyle = shirtColor || "#ff5a36";
-    roundRect(ctx, -13, -7, 26, 16, 6);
-    ctx.fill();
-    ctx.stroke();
+    // Flowing Cape for Bartman (Hit & Run) or El Barto!
+    if (skin === "bartman" || skin === "el_barto") {
+      const flutter = Math.sin(worldTime * (opts.moving ? 14 : 4)) * 3.5;
+      c.fillStyle = skin === "bartman" ? "#6d28d9" : "#221d33";
+      c.beginPath();
+      c.moveTo(-12, -5);
+      c.lineTo(12, -5);
+      c.lineTo(18 + flutter * 0.5, 17);
+      c.lineTo(7, 13);
+      c.lineTo(0, 18);
+      c.lineTo(-7, 13);
+      c.lineTo(-18 + flutter * 0.5, 17);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
 
-    // Yellow Head + Iconic Spiky Bart Hair
-    ctx.fillStyle = "#ffd90f";
-    ctx.beginPath();
-    ctx.moveTo(-12, -16);
-    ctx.lineTo(-10, -29);
-    ctx.lineTo(-6, -21);
-    ctx.lineTo(-3, -31);
-    ctx.lineTo(0, -21);
-    ctx.lineTo(3, -31);
-    ctx.lineTo(6, -21);
-    ctx.lineTo(10, -29);
-    ctx.lineTo(12, -16);
-    ctx.quadraticCurveTo(13, -4, 0, -4);
-    ctx.quadraticCurveTo(-13, -4, -12, -16);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    if (skin === "lisa") {
+      // Lisa's red-orange sleeveless dress (triangular skirt)
+      c.fillStyle = "#ff4d2e";
+      c.beginPath();
+      c.moveTo(-10, -7);
+      c.lineTo(10, -7);
+      c.lineTo(15, 16);
+      c.lineTo(-15, 16);
+      c.closePath();
+      c.fill();
+      c.stroke();
 
-    // Big Expressive Eyes tracking look angle
+      // White pearl necklace!
+      c.fillStyle = "#ffffff";
+      for (let i = -3; i <= 3; i++) {
+        c.beginPath();
+        c.arc(i * 3.1, -5.5 + Math.abs(i) * 0.45, 2.3, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+    } else {
+      // Shorts
+      c.fillStyle = skin === "bartman" ? "#5b21b6" : skin === "el_barto" ? "#1e1b2e" : "#2b6cb0";
+      roundRect(c, -11, 6, 22, 11, 4);
+      c.fill();
+      c.stroke();
+
+      // Shirt / Suit
+      if (skin === "bartman") {
+        c.fillStyle = "#7c3aed";
+      } else if (skin === "el_barto") {
+        c.fillStyle = "#2d2842";
+      } else if (skin === "krusty_kid") {
+        c.fillStyle = "#65c466";
+      } else {
+        c.fillStyle = shirtColor || "#ff5a36";
+      }
+      roundRect(c, -13, -7, 26, 16, 6);
+      c.fill();
+      c.stroke();
+
+      // Bartman golden "B" chest emblem & belt
+      if (skin === "bartman") {
+        c.fillStyle = "#ffd90f";
+        c.beginPath();
+        c.ellipse(0, 1, 6.2, 4.2, 0, 0, Math.PI * 2);
+        c.fill();
+        c.lineWidth = 1.6;
+        c.stroke();
+        c.fillStyle = "#1a1423";
+        c.font = "900 7px 'Trebuchet MS', sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("B", 0, 1.5);
+        c.lineWidth = 3;
+      } else if (skin === "krusty_kid") {
+        c.fillStyle = "#ffd90f";
+        c.font = "10px sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("★", 0, 2);
+      }
+    }
+
+    // Head & Hair per skin
+    c.fillStyle = "#ffd90f";
+    if (skin === "lisa") {
+      // Lisa's iconic starfish spiky hair silhouette!
+      c.beginPath();
+      c.moveTo(-12, -10);
+      c.lineTo(-19, -14);
+      c.lineTo(-13, -19);
+      c.lineTo(-16, -27);
+      c.lineTo(-7, -23);
+      c.lineTo(-3, -32);
+      c.lineTo(3, -24);
+      c.lineTo(10, -30);
+      c.lineTo(11, -21);
+      c.lineTo(18, -22);
+      c.lineTo(13, -14);
+      c.lineTo(17, -9);
+      c.quadraticCurveTo(10, -4, 0, -4);
+      c.quadraticCurveTo(-10, -4, -12, -10);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else {
+      // Bart spiky yellow head
+      c.beginPath();
+      c.moveTo(-12, -16);
+      c.lineTo(-10, -29);
+      c.lineTo(-6, -21);
+      c.lineTo(-3, -31);
+      c.lineTo(0, -21);
+      c.lineTo(3, -31);
+      c.lineTo(6, -21);
+      c.lineTo(10, -29);
+      c.lineTo(12, -16);
+      c.quadraticCurveTo(13, -4, 0, -4);
+      c.quadraticCurveTo(-13, -4, -12, -16);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
+
+    // Bartman Purple Cowl / Mask (Simpsons: Hit & Run style!)
+    if (skin === "bartman") {
+      c.fillStyle = "#7c3aed";
+      c.beginPath();
+      c.moveTo(-13, -11);
+      c.lineTo(-13, -23);
+      c.lineTo(-15, -31); // Left pointy bat ear
+      c.lineTo(-7, -22);
+      c.lineTo(7, -22);
+      c.lineTo(15, -31); // Right pointy bat ear
+      c.lineTo(13, -23);
+      c.lineTo(13, -11);
+      c.lineTo(6, -12);
+      c.lineTo(0, -10);
+      c.lineTo(-6, -12);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    } else if (skin === "el_barto") {
+      // Bandit eye mask
+      c.fillStyle = "#4c1d95";
+      roundRect(c, -12.5, -18.5, 25, 8.5, 4);
+      c.fill();
+      c.stroke();
+    }
+
+    // Eyes
     const lx = Math.cos(angle) * 2.2;
     const ly = Math.sin(angle) * 1.4;
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(-4.5, -14, 4.6, 0, Math.PI * 2);
-    ctx.arc(4.5, -14, 4.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (skin === "bartman") {
+      // Heroic white superhero mask eye slits!
+      c.fillStyle = "#ffffff";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-10, -17);
+      c.lineTo(-2.5, -15);
+      c.lineTo(-8.5, -12.5);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(10, -17);
+      c.lineTo(2.5, -15);
+      c.lineTo(8.5, -12.5);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.lineWidth = 3;
+    } else {
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.arc(-4.5, -14, 4.6, 0, Math.PI * 2);
+      c.arc(4.5, -14, 4.6, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
 
-    ctx.fillStyle = "#1a1423";
-    ctx.beginPath();
-    ctx.arc(-4.5 + lx * 0.7, -14 + ly * 0.7, 1.7, 0, Math.PI * 2);
-    ctx.arc(4.5 + lx * 0.7, -14 + ly * 0.7, 1.7, 0, Math.PI * 2);
-    ctx.fill();
+      c.fillStyle = "#1a1423";
+      c.beginPath();
+      c.arc(-4.5 + lx * 0.7, -14 + ly * 0.7, 1.7, 0, Math.PI * 2);
+      c.arc(4.5 + lx * 0.7, -14 + ly * 0.7, 1.7, 0, Math.PI * 2);
+      c.fill();
 
-    // Cheeky grin
-    ctx.beginPath();
-    ctx.arc(0, -8.5, 4.5, 0.15, Math.PI - 0.15);
-    ctx.lineWidth = 2;
-    ctx.stroke();
+      // Lisa's cute eyelashes
+      if (skin === "lisa") {
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(-8.5, -17.5);
+        c.lineTo(-10.5, -19.5);
+        c.moveTo(-5.5, -18.8);
+        c.lineTo(-6.2, -21);
+        c.moveTo(8.5, -17.5);
+        c.lineTo(10.5, -19.5);
+        c.moveTo(5.5, -18.8);
+        c.lineTo(6.2, -21);
+        c.stroke();
+        c.lineWidth = 3;
+      }
+    }
+
+    // Mouth / grin
+    c.beginPath();
+    c.arc(0, -8.5, 4.5, 0.15, Math.PI - 0.15);
+    c.lineWidth = 2;
+    c.stroke();
+    c.lineWidth = 3;
+
+    // Hats for El Barto & Kamp Krusty Bart
+    if (skin === "el_barto") {
+      c.fillStyle = "#1e1b2e";
+      c.beginPath();
+      c.ellipse(0, -24, 17, 4.5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      roundRect(c, -9, -34, 18, 10, 4);
+      c.fill();
+      c.stroke();
+    } else if (skin === "krusty_kid") {
+      c.fillStyle = "#e63946";
+      c.beginPath();
+      c.arc(0, -22, 12.5, Math.PI, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      // Cap visor
+      c.fillStyle = "#ffffff";
+      roundRect(c, -4, -24, 17, 4.5, 2.5);
+      c.fill();
+      c.stroke();
+    }
 
     // Held Donut indicator
     if (opts.heldItem === "donut") {
-      ctx.font = "15px sans-serif";
-      ctx.fillText("🍩", 14, -4);
+      c.font = "15px sans-serif";
+      c.fillText("🍩", 14, -4);
     }
 
-    ctx.restore();
+    c.restore();
+  }
+
+  function drawBart(x, y, angle, shirtColor, name, opts = {}) {
+    drawSurvivorSprite(ctx, x, y, angle, shirtColor, opts.skin || "bart", opts);
 
     // Nameplate & HP hearts
     drawNameplate(x, y - 42, name, opts.isMe ? "#ffd90f" : "#ffffff", opts.hp);

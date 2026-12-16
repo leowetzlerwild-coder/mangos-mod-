@@ -168,6 +168,7 @@
       this.clientId = "sp_" + randomId(10);
       this.nickname = this.loadSavedName();
       this.shirtColor = this.loadSavedColor();
+      this.skin = this.loadSavedSkin();
 
       this.ws = null;
       this.brokerIdx = 0;
@@ -248,6 +249,22 @@
           localStorage.setItem("partyhouse_shirt", color);
         } catch (_) {}
       }
+    }
+
+    loadSavedSkin() {
+      try {
+        const saved = localStorage.getItem("partyhouse_skin");
+        if (saved && saved.trim()) return saved.trim().slice(0, 24);
+      } catch (_) {}
+      return "bart";
+    }
+
+    setSkin(skinId) {
+      const clean = String(skinId || "bart").trim().slice(0, 24) || "bart";
+      this.skin = clean;
+      try {
+        localStorage.setItem("partyhouse_skin", clean);
+      } catch (_) {}
     }
 
     connect() {
@@ -430,6 +447,7 @@
         if (existing) {
           existing.name = String(data.name || existing.name).slice(0, 16);
           existing.shirtColor = data.shirtColor || existing.shirtColor;
+          existing.skin = data.skin || existing.skin || "bart";
           existing.tx = Number(data.x) || 0;
           existing.ty = Number(data.y) || 0;
           existing.tangle = Number(data.angle) || 0;
@@ -450,6 +468,7 @@
             id: pid,
             name: String(data.name || "Bart").slice(0, 16),
             shirtColor: data.shirtColor || BART_SHIRTS[1],
+            skin: data.skin || "bart",
             x: Number(data.x) || 700,
             y: Number(data.y) || 450,
             tx: Number(data.x) || 700,
@@ -606,6 +625,7 @@
         id: this.clientId,
         name: this.nickname,
         shirtColor: this.shirtColor,
+        skin: this.skin,
         ...state,
       });
     }

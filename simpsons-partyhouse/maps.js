@@ -14,7 +14,7 @@
       { x: 40, y: 40, w: 1320, h: 840, color: "#2d2654", pattern: "checker_dark", label: "PARTYHOUSE LOUNGE" },
       { x: 450, y: 310, w: 500, h: 270, color: "#39296b", pattern: "disco", label: "DANCE FLOOR" },
       { x: 80, y: 80, w: 310, h: 250, color: "#3d2a4d", pattern: "wood", label: "ARCADE CORNER" },
-      { x: 1010, y: 80, w: 310, h: 250, color: "#4a2b43", pattern: "tile_pink", label: "DONUT SNACK BAR" },
+      { x: 1010, y: 80, w: 310, h: 250, color: "#4a2b43", pattern: "tile_pink", label: "PARTYHOUSE SKIN SHOP" },
       { x: 80, y: 580, w: 310, h: 250, color: "#263c5a", pattern: "carpet_blue", label: "SPECTATOR COUCH" },
       { x: 1010, y: 580, w: 310, h: 250, color: "#284b44", pattern: "carpet_green", label: "BOUNCY ZONE" },
     ],
@@ -30,8 +30,8 @@
       { x: 275, y: 95, w: 68, h: 52, color: "#8ac926", top: "#c7f9cc", kind: "arcade", label: "DUFF RUN" },
       // DJ Booth (top-center)
       { x: 585, y: 78, w: 230, h: 66, color: "#191528", top: "#ff2a85", kind: "dj", label: "DJ PARTYHOUSE" },
-      // Donut Bar counter (top-right)
-      { x: 1045, y: 120, w: 235, h: 56, color: "#ff7eb6", top: "#ffd6e8", kind: "counter", label: "FREE DONUTS" },
+      // Lobby Skin Shop counter (top-right)
+      { x: 1045, y: 115, w: 235, h: 58, color: "#ff2a85", top: "#ffd90f", kind: "shop", label: "🛍️ SKIN SHOP" },
       // Spectator Couch & TV (bottom-left)
       { x: 110, y: 765, w: 210, h: 58, color: "#e76f51", top: "#f4a261", kind: "couch", label: "LIVE TV COUCH" },
       { x: 145, y: 605, w: 140, h: 36, color: "#2b2d42", top: "#4cc9f0", kind: "tv", label: "SPRINGFIELD TV" },
@@ -47,6 +47,8 @@
       { idx: 1, x: 627, y: 695, w: 145, h: 115 },
       { idx: 2, x: 800, y: 695, w: 145, h: 115 },
     ],
+    // Interactive Lobby Skin Shop pad right in front of the Skin Shop counter
+    shopPad: { x: 1065, y: 192, w: 195, h: 105 },
     // Fun bounce pad in bottom-right corner
     bouncePads: [
       { x: 1165, y: 705, r: 58 },

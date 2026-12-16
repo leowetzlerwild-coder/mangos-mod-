@@ -9,15 +9,23 @@
       this.volume = 0.45;
       // Future drop-in hook: map sound names -> file URLs / data URIs
       this.customBuffers = new Map();
-      // Uploaded Bart taunt voice clips (works on GitHub Pages & local file://)
-      this.bartTaunts = [
-        { src: "assets/sounds/bart-simpson.mp3", text: "BART SIMPSON!" },
-        { src: "assets/sounds/ay-caramba.mp3", text: "AY CARAMBA!" },
-      ];
-      this.tauntAudioPool = this.bartTaunts.map((clip) => {
-        const a = new Audio(clip.src);
-        a.preload = "auto";
-        return a;
+      // Uploaded voice taunt clips (works on GitHub Pages & local file://)
+      this.tauntSets = {
+        bart: [
+          { src: "assets/sounds/bart-simpson.mp3", text: "BART SIMPSON!" },
+          { src: "assets/sounds/ay-caramba.mp3", text: "AY CARAMBA!" },
+        ],
+        lisa: [
+          { src: "assets/sounds/lisa-room.mp3", text: "IF ANYONE WANTS ME, I'LL BE IN MY ROOM." },
+        ],
+      };
+      this.tauntAudioPools = {};
+      Object.keys(this.tauntSets).forEach((key) => {
+        this.tauntAudioPools[key] = this.tauntSets[key].map((clip) => {
+          const a = new Audio(clip.src);
+          a.preload = "auto";
+          return a;
+        });
       });
       try {
         const saved = localStorage.getItem("partyhouse_muted");
@@ -48,21 +56,28 @@
       return this.muted;
     }
 
-    playBartTaunt(forcedIdx) {
+    playSkinTaunt(soundSet = "bart", forcedIdx) {
+      const setKey = this.tauntSets[soundSet] ? soundSet : "bart";
+      const clips = this.tauntSets[setKey];
+      const pool = this.tauntAudioPools[setKey];
       const idx =
-        typeof forcedIdx === "number" && forcedIdx >= 0 && forcedIdx < this.bartTaunts.length
+        typeof forcedIdx === "number" && forcedIdx >= 0 && forcedIdx < clips.length
           ? forcedIdx
-          : Math.floor(Math.random() * this.bartTaunts.length);
-      const clip = this.bartTaunts[idx];
+          : Math.floor(Math.random() * clips.length);
+      const clip = clips[idx];
       if (!this.muted && clip) {
         try {
-          const base = this.tauntAudioPool[idx];
+          const base = pool && pool[idx];
           const inst = base ? base.cloneNode() : new Audio(clip.src);
-          inst.volume = Math.min(1, Math.max(0.2, this.volume * 1.7));
+          inst.volume = Math.min(1, Math.max(0.25, this.volume * 1.75));
           inst.play().catch(() => {});
         } catch (_) {}
       }
-      return { idx, text: clip ? clip.text : "AY CARAMBA!" };
+      return { setKey, idx, text: clip ? clip.text : "AY CARAMBA!" };
+    }
+
+    playBartTaunt(forcedIdx) {
+      return this.playSkinTaunt("bart", forcedIdx);
     }
 
     tone(type, f1, f2, dur, gain = 0.25, delay = 0) {

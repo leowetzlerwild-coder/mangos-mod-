@@ -86,6 +86,26 @@
     </div>
   </div>
 
+  <!-- Lobby Skin Shop Modal -->
+  <div id="shop-modal" class="modal hidden">
+    <div class="modal-card shop-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>🛍️ PARTYHOUSE SKIN SHOP</h2>
+          <div class="modal-sub">Unlock &amp; equip Springfield skins right in the Lobby! Earn 🍩 by playing &amp; pulling pranks.</div>
+        </div>
+        <div class="shop-header-right">
+          <div id="shop-coins-pill" class="coins-pill">🍩 120</div>
+          <button id="btn-close-shop" class="btn-icon" type="button" title="Close">✕</button>
+        </div>
+      </div>
+      <div id="shop-grid" class="shop-grid"></div>
+      <div class="modal-footer-note">
+        Walk onto the glowing <strong>🛍️ SKIN SHOP</strong> carpet in the Lobby and press <strong>F</strong> anytime between rounds!
+      </div>
+    </div>
+  </div>
+
   <!-- In-Game Top Center Phase Banner -->
   <div id="hud-top-center" class="hud-top-center hidden">
     <div id="phase-pill" class="phase-pill">
@@ -118,6 +138,7 @@
       <div class="bar-track"><div id="stamina-fill" class="bar-fill stamina"></div></div>
     </div>
     <div class="hud-btn-row">
+      <button id="btn-hud-shop" class="hud-mini shop-btn hidden" type="button">🛍️ Shop (<span id="hud-coins-text">🍩120</span>)</button>
       <button id="btn-hud-servers" class="hud-mini" type="button">🌐 Servers</button>
       <button id="btn-hud-start-now" class="hud-mini accent hidden" type="button">⚡ Start Round</button>
       <button id="btn-hud-spectate" class="hud-mini spectate hidden" type="button">📺 Watch Round (V)</button>
