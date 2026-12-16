@@ -24,6 +24,7 @@
   const btnQuickPlay = document.getElementById("btn-quick-play");
   const btnPlaySolo = document.getElementById("btn-play-solo");
   const btnBrowseServers = document.getElementById("btn-browse-servers");
+  const btnTitleShop = document.getElementById("btn-title-shop");
   const titleNetDot = document.getElementById("title-net-dot");
   const titleNetStatus = document.getElementById("title-net-status");
   const titleServerCount = document.getElementById("title-server-count");
@@ -473,7 +474,7 @@
   });
 
   function openShopModal() {
-    if (!me.inLobby) {
+    if (inGame && !me.inLobby) {
       addChat("SHOP", "You can only open the Skin Shop while in the Partyhouse Lobby!", "#ff8cc6");
       return;
     }
@@ -581,6 +582,7 @@
   }
 
   btnHudShop.addEventListener("click", () => openShopModal());
+  if (btnTitleShop) btnTitleShop.addEventListener("click", () => openShopModal());
   btnCloseShop.addEventListener("click", () => closeShopModal());
 
   btnHudStartNow.addEventListener("click", () => {
@@ -1274,6 +1276,13 @@
     if (!inGame || !shopModal.classList.contains("hidden")) return;
     SFX.unlock();
     if (document.activeElement === chatInput) chatInput.blur();
+    if (e.button === 0 && me.inLobby && !me.spectating && LOBBY_MAP.shopPad) {
+      const sp = LOBBY_MAP.shopPad;
+      if (mouse.worldX >= sp.x - 20 && mouse.worldX <= sp.x + sp.w + 20 && mouse.worldY >= sp.y - 80 && mouse.worldY <= sp.y + sp.h + 10) {
+        openShopModal();
+        return;
+      }
+    }
     if (e.button === 0) triggerPrimaryAction();
     else if (e.button === 2) triggerSecondaryAction();
   });
@@ -2690,7 +2699,18 @@
 
       ctx.font = "900 11px 'Trebuchet MS', sans-serif";
       ctx.fillStyle = "#ffd6e8";
-      ctx.fillText("Lisa • Bartman • More", sp.x + sp.w / 2, sp.y + 88);
+      ctx.fillText("Click or press [F] • Lisa & Bartman", sp.x + sp.w / 2, sp.y + 88);
+      ctx.restore();
+
+      // Bright signpost right beside the Dance Floor pointing to the Skin Shop
+      ctx.save();
+      ctx.font = "900 14px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#1a1423";
+      ctx.strokeText("🛍️ SKIN SHOP ↗", 905, 342);
+      ctx.fillStyle = "#ff8cc6";
+      ctx.fillText("🛍️ SKIN SHOP ↗", 905, 342);
       ctx.restore();
     }
 

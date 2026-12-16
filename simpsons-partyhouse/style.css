@@ -237,6 +237,11 @@ html, body {
   background: #ff8cc6;
 }
 
+.btn-purple {
+  grid-column: 1 / -1;
+  background: #c8a2ff;
+}
+
 .btn-ghost {
   background: #ece8ff;
 }
