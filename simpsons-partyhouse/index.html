@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Simpsons Partyhouse</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2356b4ff' stroke='%231a1423' stroke-width='4'/%3E%3Ccircle cx='32' cy='35' r='20' fill='%23ffd90f' stroke='%231a1423' stroke-width='4'/%3E%3Cpath d='M16 20 L21 10 L26 18 L32 8 L38 18 L43 10 L48 20' fill='%23ffd90f' stroke='%231a1423' stroke-width='3.5' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='33' r='6' fill='%23fff' stroke='%231a1423' stroke-width='3'/%3E%3Ccircle cx='39' cy='33' r='6' fill='%23fff' stroke='%231a1423' stroke-width='3'/%3E%3Ccircle cx='26' cy='33' r='2.2' fill='%231a1423'/%3E%3Ccircle cx='40' cy='33' r='2.2' fill='%231a1423'/%3E%3Cpath d='M23 45 Q32 51 41 44' fill='none' stroke='%231a1423' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game-canvas" tabindex="0"></canvas>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-screen" class="title-screen">
+    <div class="sky-clouds" aria-hidden="true"></div>
+    <div class="title-card">
+      <div class="title-badge">ROUND-BASED ASYM ONLINE GAME</div>
+      <h1 class="title-logo">SIMPSONS<br /><span>PARTYHOUSE</span></h1>
+      <p class="title-sub">
+        Run, prank &amp; survive as <strong>Bart Simpson</strong> — or hunt down the party as a randomly chosen <strong>Homer</strong>! Playing solo? <strong>Bot Homer</strong> steps right in.
+      </p>
+
+      <div class="profile-row">
+        <div class="input-group">
+          <label for="player-name-input">YOUR NAME</label>
+          <input id="player-name-input" type="text" maxlength="16" placeholder="ElBarto99" />
+        </div>
+        <div class="shirt-group">
+          <label>BART SHIRT</label>
+          <div id="shirt-picker" class="shirt-picker"></div>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <button id="btn-quick-play" class="btn btn-primary" type="button">🌐 QUICK PLAY ONLINE</button>
+        <button id="btn-play-solo" class="btn btn-yellow" type="button">🤖 PLAY SOLO (VS BOT HOMER)</button>
+        <button id="btn-browse-servers" class="btn btn-pink" type="button">🏠 ONLINE SERVERS</button>
+      </div>
+
+      <div class="title-status-bar">
+        <span id="title-net-dot" class="net-dot"></span>
+        <span id="title-net-status">Connecting to Springfield Online...</span>
+        <span class="sep">•</span>
+        <span id="title-server-count">0 Public Servers</span>
+      </div>
+
+      <div class="how-to-strip">
+        <div><strong>WASD</strong> Move</div>
+        <div><strong>Shift</strong> Sprint</div>
+        <div><strong>Space / Click</strong> Slingshot or Lunge</div>
+        <div><strong>E</strong> Taunt (Bart)</div>
+        <div><strong>F</strong> Prank / Door</div>
+        <div><strong>Q / R-Click</strong> Donut / Rage</div>
+        <div><strong>V</strong> Spectate Round</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Server Browser Modal -->
+  <div id="server-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>🌐 PARTYHOUSE SERVERS</h2>
+          <div id="modal-net-status" class="modal-sub">Connecting...</div>
+        </div>
+        <button id="btn-close-servers" class="btn-icon" type="button" title="Close">✕</button>
+      </div>
+
+      <div class="create-server-box">
+        <input id="new-server-name" type="text" maxlength="28" placeholder="Server name (e.g. Evergreen Chaos)" />
+        <select id="new-server-max" title="Max players">
+          <option value="6">6 Max</option>
+          <option value="8" selected>8 Max</option>
+          <option value="10">10 Max</option>
+          <option value="12">12 Max</option>
+        </select>
+        <button id="btn-create-server" class="btn btn-yellow btn-sm" type="button">+ Host Server</button>
+        <button id="btn-refresh-servers" class="btn btn-ghost btn-sm" type="button">↻ Refresh</button>
+      </div>
+
+      <div id="server-list" class="server-list"></div>
+      <div class="modal-footer-note">
+        Tip: If you're alone in a hosted server, <strong>Bot Homer 🤖</strong> automatically plays Homer until friends join!
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game Top Center Phase Banner -->
+  <div id="hud-top-center" class="hud-top-center hidden">
+    <div id="phase-pill" class="phase-pill">
+      <span id="phase-badge" class="phase-badge">LOBBY</span>
+      <span id="phase-timer" class="phase-timer">0:14</span>
+      <span id="phase-map" class="phase-map">The Partyhouse Lobby</span>
+    </div>
+    <div id="round-sub-bar" class="round-sub-bar">
+      <span id="hud-alive-text">Barts Alive: 1</span>
+      <span class="sep">•</span>
+      <span id="hud-pranks-text">Pranks: 0 / 5</span>
+      <span class="sep">•</span>
+      <span id="hud-homer-text">Homer: 🤖 Bot Homer</span>
+    </div>
+  </div>
+
+  <!-- In-Game Top Left Player Status -->
+  <div id="hud-top-left" class="hud-panel hidden">
+    <div class="hud-brand-row">
+      <span class="hud-title">SIMPSONS PARTYHOUSE</span>
+      <span id="hud-server-pill" class="hud-chip">Solo Room</span>
+    </div>
+    <div id="hud-role-banner" class="hud-role-banner role-bart">
+      <span id="hud-role-icon">🛹</span>
+      <span id="hud-role-name">BART SIMPSON</span>
+      <span id="hud-hp-hearts" class="hud-hearts">❤️❤️</span>
+    </div>
+    <div class="bar-row">
+      <span class="bar-lbl">STAMINA</span>
+      <div class="bar-track"><div id="stamina-fill" class="bar-fill stamina"></div></div>
+    </div>
+    <div class="hud-btn-row">
+      <button id="btn-hud-servers" class="hud-mini" type="button">🌐 Servers</button>
+      <button id="btn-hud-start-now" class="hud-mini accent hidden" type="button">⚡ Start Round</button>
+      <button id="btn-hud-spectate" class="hud-mini spectate hidden" type="button">📺 Watch Round (V)</button>
+      <button id="btn-hud-mute" class="hud-mini" type="button">🔊 SFX</button>
+      <button id="btn-hud-menu" class="hud-mini danger" type="button">🏠 Title</button>
+    </div>
+  </div>
+
+  <!-- In-Game Top Right Controls & Players -->
+  <div id="hud-top-right" class="hud-panel hidden">
+    <div class="panel-heading">PLAYERS (<span id="hud-player-count">1</span>)</div>
+    <div id="hud-player-list" class="hud-player-list"></div>
+  </div>
+
+  <!-- Lobby Waiting / Spectate Controls Banner -->
+  <div id="spectate-bar" class="spectate-bar hidden">
+    <span id="spectate-label">📺 SPECTATING: Bart</span>
+    <button id="btn-spec-prev" class="hud-mini" type="button">◀ Prev</button>
+    <button id="btn-spec-next" class="hud-mini" type="button">Next ▶</button>
+    <button id="btn-spec-exit" class="hud-mini accent" type="button">🏠 Back to Lobby (V)</button>
+  </div>
+
+  <!-- Bottom Action Abilities Bar -->
+  <div id="hud-abilities" class="hud-abilities hidden">
+    <div id="ab-primary" class="ability-slot">
+      <div class="ab-key">SPACE / LMB</div>
+      <div id="ab-primary-icon" class="ab-icon">🎯</div>
+      <div id="ab-primary-name" class="ab-name">Slingshot</div>
+      <div id="ab-primary-cd" class="ab-cd-mask"></div>
+    </div>
+    <div id="ab-secondary" class="ability-slot">
+      <div class="ab-key">Q / RMB</div>
+      <div id="ab-secondary-icon" class="ab-icon">🍩</div>
+      <div id="ab-secondary-name" class="ab-name">No Item</div>
+      <div id="ab-secondary-cd" class="ab-cd-mask"></div>
+    </div>
+    <div id="ab-dash" class="ability-slot">
+      <div class="ab-key">C / SHIFT</div>
+      <div id="ab-dash-icon" class="ab-icon">🛹</div>
+      <div id="ab-dash-name" class="ab-name">Skate Dash</div>
+      <div id="ab-dash-cd" class="ab-cd-mask"></div>
+    </div>
+    <div id="ab-taunt" class="ability-slot">
+      <div class="ab-key">E</div>
+      <div id="ab-taunt-icon" class="ab-icon">😜</div>
+      <div id="ab-taunt-name" class="ab-name">Bart Taunt</div>
+      <div id="ab-taunt-cd" class="ab-cd-mask"></div>
+    </div>
+    <div id="ab-interact" class="ability-slot">
+      <div class="ab-key">F / G</div>
+      <div id="ab-interact-icon" class="ab-icon">⚡</div>
+      <div id="ab-interact-name" class="ab-name">Prank / Door</div>
+      <div id="ab-interact-cd" class="ab-cd-mask"></div>
+    </div>
+  </div>
+
+  <!-- Center Big Event Toast / Round Result Card -->
+  <div id="center-banner" class="center-banner hidden">
+    <div id="center-banner-kicker" class="cb-kicker">ROUND START</div>
+    <div id="center-banner-title" class="cb-title">YOU ARE BART!</div>
+    <div id="center-banner-sub" class="cb-sub">Complete 5 pranks or survive until time runs out!</div>
+  </div>
+
+  <!-- Chat Box (Bottom Left) -->
+  <div id="chat-container" class="chat-container hidden">
+    <div id="chat-log" class="chat-log"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" type="text" maxlength="80" placeholder="Press Enter to chat..." autocomplete="off" />
+    </form>
+  </div>
+
+  <script src="maps.js"></script>
+  <script src="audio.js"></script>
+  <script src="multiplayer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
