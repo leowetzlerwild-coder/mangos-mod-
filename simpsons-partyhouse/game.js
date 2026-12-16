@@ -3121,30 +3121,28 @@
 
     // Helper for in-world items (slowly spins + subtly hovers up & down)
     function drawWorldCollectible(imgKey, x, y, size, phase, glowColor) {
-      const hover = Math.sin(worldTime * 2.5 + phase) * 5.0;
-      const spinAngle = worldTime * 1.15 + phase;
-      const rawCos = Math.cos(spinAngle);
-      const scaleX = (rawCos >= 0 ? 1 : -1) * Math.max(0.08, Math.abs(rawCos));
+      const hover = Math.sin(worldTime * 2.4 + phase) * 5.0;
+      const spinAngle = worldTime * 0.85 + phase;
       const shadowScale = 1 - hover * 0.03;
 
       ctx.save();
       // Subtle glowing halo on floor
       ctx.fillStyle = glowColor;
-      ctx.globalAlpha = 0.22 + 0.08 * Math.sin(worldTime * 3 + phase);
+      ctx.globalAlpha = 0.24 + 0.08 * Math.sin(worldTime * 3 + phase);
       ctx.beginPath();
-      ctx.ellipse(x, y + 16, 20 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 18, 22 * shadowScale, 9.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // Soft ground shadow synced to hover height
       ctx.globalAlpha = 1;
       ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.beginPath();
-      ctx.ellipse(x, y + 16, 15 * shadowScale, 6.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 18, 16 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Spinning, gently hovering item sprite
+      // Slowly spinning, subtly hovering item sprite (stays full-size & crisp!)
       ctx.translate(x, y - 4 + hover);
-      ctx.scale(scaleX, 1);
+      ctx.rotate(spinAngle);
       const img = ITEM_IMGS[imgKey];
       if (img && img.complete && img.naturalWidth > 0) {
         ctx.drawImage(img, -size / 2, -size / 2, size, size);
